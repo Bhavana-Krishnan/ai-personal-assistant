@@ -1,0 +1,79 @@
+import React, { useRef, useState } from "react";
+import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import type { ToolDraft } from "@veda/core";
+import { useApp } from "../src/state/AppContext";
+import { Banner, Button, IconButton, Muted, T } from "../src/ui/kit";
+import { ShareBar } from "../src/ui/ShareBar";
+import { radius, space, useTheme } from "../src/ui/theme";
+
+type Msg = { id: string; role: "user" | "assistant"; text: string; drafts?: ToolDraft[] };
+
+const STARTERS = ["What's left for today?", "Move my 4 pm to tomorrow", "Build this Friday's vegetable list", "Remind me to pay the electricity bill on the 5th"];
+
+export default function Chat() {
+  const app = useApp();
+  const router = useRouter();
+  const t = useTheme();
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const list = useRef<FlatList<Msg>>(null);
+
+  async function send(v = text) {
+    const q = v.trim();
+    if (!q || busy) return;
+    setText("");
+    setMsgs((m) => [...m, { id: `u${Date.now()}`, role: "user", text: q }]);
+    setBusy(true);
+    try {
+      const r = await app.chat(q);
+      setMsgs((m) => [...m, { id: `a${Date.now()}`, role: "assistant", text: r.reply, drafts: r.drafts }]);
+    } catch (e: any) {
+      setMsgs((m) => [...m, { id: `e${Date.now()}`, role: "assistant", text: e?.message ?? String(e) }]);
+    } finally { setBusy(false); setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50); }
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.s }}>
+          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+          <T v="h2" style={{ flex: 1 }}>Ask VEDA</T>
+          <IconButton icon="trash-outline" label="Clear conversation" onPress={() => { app.clearChat(); setMsgs([]); }} />
+        </View>
+        {!app.hasKey ? <View style={{ paddingHorizontal: space.l }}><Banner tone="warn" text="Add your AI key in Settings to chat." /></View> : null}
+        <FlatList
+          ref={list} data={msgs} keyExtractor={(m) => m.id}
+          contentContainerStyle={{ padding: space.l, gap: space.m, maxWidth: 760, width: "100%", alignSelf: "center" }}
+          ListEmptyComponent={
+            <View style={{ gap: space.s }}>
+              <Muted>Try one of these:</Muted>
+              {STARTERS.map((s) => <Button key={s} kind="quiet" label={s} onPress={() => send(s)} style={{ alignSelf: "flex-start" }} />)}
+            </View>
+          }
+          renderItem={({ item }) => (
+            <View style={{ alignSelf: item.role === "user" ? "flex-end" : "flex-start", maxWidth: "88%", backgroundColor: item.role === "user" ? t.primary : t.surface, borderRadius: radius.sheet, padding: space.m }}>
+              <T color={item.role === "user" ? t.onPrimary : t.text}>{item.text}</T>
+              {item.drafts?.map((d, i) => (
+                <View key={i} style={{ marginTop: space.m, borderTopWidth: 1, borderTopColor: t.line, paddingTop: space.m }}>
+                  <Muted v="tiny">Ready for you to send</Muted>
+                  <T v="small">{d.text.replace(/\*/g, "")}</T>
+                  <ShareBar text={d.text} subject={d.subject} emails={d.to.filter((x) => x.includes("@"))} />
+                </View>
+              ))}
+            </View>
+          )}
+          ListFooterComponent={busy ? <Muted>VEDA is working on it…</Muted> : null}
+        />
+        <View style={{ flexDirection: "row", gap: space.s, padding: space.m, borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.surface }}>
+          <TextInput value={text} onChangeText={setText} placeholder="Ask or tell VEDA anything" placeholderTextColor={t.muted} onSubmitEditing={() => send()} returnKeyType="send"
+            style={{ flex: 1, minHeight: 48, borderRadius: radius.pill, backgroundColor: t.bg, color: t.text, paddingHorizontal: space.l, fontSize: 16 }} />
+          <IconButton icon="mic-outline" label="Speak instead" onPress={() => router.push("/capture")} />
+          <Button label="Send" busy={busy} disabled={!text.trim()} onPress={() => send()} />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

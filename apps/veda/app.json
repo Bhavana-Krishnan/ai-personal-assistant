@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "VEDA",
+    "slug": "veda-assistant",
+    "scheme": "veda",
+    "version": "3.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.bhavanakrishnan.veda",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "VEDA listens when you tap Speak or Record, to turn what you say into tasks and meeting minutes.",
+        "NSSpeechRecognitionUsageDescription": "VEDA turns speech into text on your phone. Audio is not sent to VEDA."
+      }
+    },
+    "android": {
+      "package": "com.bhavanakrishnan.veda",
+      "permissions": ["RECORD_AUDIO", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"]
+    },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-font",
+      ["expo-notifications", { "color": "#1F2A5C" }],
+      ["expo-speech-recognition", {
+        "microphonePermission": "VEDA listens when you tap Speak or Record.",
+        "speechRecognitionPermission": "VEDA turns speech into text on your phone.",
+        "androidSpeechServicePackages": ["com.google.android.as", "com.google.android.tts"]
+      }]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

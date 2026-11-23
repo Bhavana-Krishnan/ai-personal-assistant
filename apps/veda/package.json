@@ -1,0 +1,40 @@
+{
+  "name": "veda",
+  "version": "3.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@veda/core": "*",
+    "@expo-google-fonts/baloo-2": "*",
+    "@expo/vector-icons": "*",
+    "expo": "*",
+    "expo-clipboard": "*",
+    "expo-constants": "*",
+    "expo-document-picker": "*",
+    "expo-font": "*",
+    "expo-linking": "*",
+    "expo-notifications": "*",
+    "expo-router": "*",
+    "expo-secure-store": "*",
+    "expo-speech-recognition": "*",
+    "expo-sqlite": "*",
+    "expo-status-bar": "*",
+    "react": "*",
+    "react-dom": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "*",
+    "react-native-screens": "*",
+    "react-native-web": "*"
+  },
+  "devDependencies": {
+    "@types/react": "*",
+    "typescript": "*"
+  }
+}

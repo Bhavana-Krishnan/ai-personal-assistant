@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+web-build/
+ios/
+android/
+*.log
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+legacy/v2/data/
+*.db
