@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useRootNavigationState, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts, Baloo2_600SemiBold, Baloo2_700Bold } from "@expo-google-fonts/baloo-2";
@@ -12,11 +12,13 @@ function Gate() {
   const segments = useSegments();
   const router = useRouter();
   const t = useTheme();
+  const nav = useRootNavigationState();
 
   useEffect(() => {
+    if (!nav?.key) return; // navigation isn't mounted yet
     const inOnboarding = segments[0] === "onboarding";
     if (!settings.onboarded && !inOnboarding) router.replace("/onboarding");
-  }, [settings.onboarded, segments, router]);
+  }, [nav?.key, settings.onboarded, segments, router]);
 
   useEffect(() => {
     const sub = onNotificationRoute((route) => router.push(route as any));
@@ -37,8 +39,9 @@ function Gate() {
 }
 
 export default function Root() {
-  const [loaded] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold });
-  if (!loaded) return null;
+  // If the fonts fail to load (offline first run), carry on with system fonts.
+  const [loaded, fontError] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold });
+  if (!loaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <AppProvider>

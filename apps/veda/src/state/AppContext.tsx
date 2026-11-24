@@ -3,14 +3,15 @@ import {
   Veda, createProvider, runAgent, planNotifications, systemClock, PROVIDERS,
   type AppSettings, type ChatMessage, type JobContext, type Profile, type Provider, type ProviderId, type ToolDraft,
 } from "@veda/core";
-import { SqliteStore } from "../services/db";
+import { openStore, type AppStore } from "../services/openStore";
+import { Text, View } from "react-native";
 import { loadKey, saveKey, deleteAllKeys } from "../services/keys";
 import { reschedule } from "../services/notify";
 
 interface Ctx {
   ready: boolean;
   veda: Veda;
-  store: SqliteStore;
+  store: AppStore;
   settings: AppSettings;
   profile: Profile;
   hasKey: boolean;
@@ -52,7 +53,8 @@ export function useData<T>(load: (veda: Veda) => Promise<T>, deps: unknown[] = [
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [store, setStore] = useState<SqliteStore | null>(null);
+  const [store, setStore] = useState<AppStore | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
   const [veda, setVeda] = useState<Veda | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -63,14 +65,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const s = await SqliteStore.open();
+      const s = await openStore();
       const v = new Veda(s, systemClock("Asia/Kolkata"));
       const prof = await v.profile();
       v.clock = systemClock(prof.timezone || "Asia/Kolkata");
       const set = await v.settings();
       setStore(s); setVeda(v); setSettings(set); setProfile(prof);
       setHasKey(!!(await loadKey(set.provider)));
-    })();
+    })().catch((e) => { console.error("VEDA failed to start", e); setBootError(e?.message ?? String(e)); });
   }, []);
 
   const refresh = useCallback(() => setVersion((x) => x + 1), []);
@@ -124,6 +126,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [veda, store, settings, profile, hasKey, version, refresh, chatHistory]);
 
-  if (!value) return null;
+  if (bootError) {
+    return (
+      <View style={{ flex: 1, padding: 24, justifyContent: "center", backgroundColor: "#F3F4F8" }}>
+        <Text style={{ fontSize: 20, fontWeight: "700", color: "#1F2A5C", marginBottom: 8 }}>VEDA couldn't start</Text>
+        <Text style={{ fontSize: 15, color: "#1F2A5C" }}>{bootError}</Text>
+        <Text style={{ fontSize: 13, color: "#5B6280", marginTop: 12 }}>Share this message with the developer. Your data has not been changed.</Text>
+      </View>
+    );
+  }
+  if (!value) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#F3F4F8" }}>
+        <Text style={{ fontSize: 28, fontWeight: "700", color: "#1F2A5C" }}>VEDA</Text>
+        <Text style={{ fontSize: 14, color: "#5B6280", marginTop: 6 }}>Getting your day ready…</Text>
+      </View>
+    );
+  }
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

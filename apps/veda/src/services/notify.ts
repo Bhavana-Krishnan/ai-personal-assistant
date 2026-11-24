@@ -3,9 +3,11 @@ import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import type { PlannedNotification } from "@veda/core";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false } as any),
-});
+if (Platform.OS !== "web") {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false } as any),
+  });
+}
 
 export async function ensurePermission(): Promise<boolean> {
   if (Platform.OS === "web") return false;
@@ -39,7 +41,8 @@ export async function reschedule(plan: PlannedNotification[]) {
   }
 }
 
-export function onNotificationRoute(onRoute: (route: string) => void) {
+export function onNotificationRoute(onRoute: (route: string) => void): { remove(): void } {
+  if (Platform.OS === "web") return { remove() {} };
   return Notifications.addNotificationResponseReceivedListener((r) => {
     const route = (r.notification.request.content.data as any)?.route;
     if (typeof route === "string") onRoute(route);
