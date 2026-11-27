@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { useRouter } from "expo-router";
-import { PROVIDERS, createProvider, testKey, type ModuleId, type ProviderId } from "@veda/core";
+import { PROVIDERS, createProvider, testKey, type Lang, type ModuleId, type ProviderId, type VoiceEngine } from "@veda/core";
 import { useApp, useData } from "../src/state/AppContext";
 import { keyStorageIsSecure, loadKey } from "../src/services/keys";
 import { ensurePermission } from "../src/services/notify";
 import { shareAny } from "../src/services/share";
+import { isInstalled, onInstallAvailable, promptInstall } from "../src/services/installApp";
 import { Banner, Button, Chip, Field, IconButton, Muted, Screen, Section, Sheet, T } from "../src/ui/kit";
 import { space } from "../src/ui/theme";
 
 const MODULES: { id: ModuleId; label: string }[] = [
-  { id: "meetings", label: "Meetings" }, { id: "baby", label: "Baby" }, { id: "groceries", label: "Groceries" }, { id: "career", label: "Job search" },
+  { id: "meetings", label: "Meetings" }, { id: "baby", label: "Baby" }, { id: "groceries", label: "Groceries" },
+  { id: "home", label: "Home" }, { id: "family", label: "Family" }, { id: "growth", label: "For you" }, { id: "career", label: "Job search" },
 ];
 
 export default function Settings() {
@@ -25,6 +27,8 @@ export default function Settings() {
   const [budgets, setBudgets] = useState(app.profile.budgets);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [usage] = useData((v) => v.usageThisMonth());
+  const [canInstall, setCanInstall] = useState(false);
+  useEffect(() => onInstallAvailable(setCanInstall), []);
 
   useEffect(() => {
     (async () => {
@@ -58,6 +62,14 @@ export default function Settings() {
         <T v="h1">Settings</T>
       </View>
 
+      {Platform.OS === "web" && !isInstalled() ? (
+        <Section title="Install VEDA on this computer">
+          <Muted style={{ marginBottom: space.s }}>Get VEDA as a desktop app with its own window and icon. It works offline and keeps your data in this browser profile.</Muted>
+          {canInstall ? <Button kind="accent" icon="download-outline" label="Install VEDA" onPress={promptInstall} /> :
+            <Muted v="tiny">In Chrome or Edge, use the install icon at the right end of the address bar, or the menu → "Install VEDA".</Muted>}
+        </Section>
+      ) : null}
+
       <Section title="AI provider">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s, marginBottom: space.m }}>
           {(Object.keys(PROVIDERS) as ProviderId[]).map((id) => <Chip key={id} label={PROVIDERS[id].label} on={provider === id} onPress={() => setProvider(id)} />)}
@@ -79,6 +91,32 @@ export default function Settings() {
             </View>
           </>
         )}
+      </Section>
+
+      <Section title="Voice">
+        {Platform.OS === "web" ? (
+          <View style={{ gap: space.s }}>
+            {([
+              ["chrome", "Browser speech (default)", "Fast and free. Your audio is sent to Google (or Microsoft in Edge) to be turned into text."],
+              ["provider", "Through my AI key", "Recorded here, then turned into text by your OpenAI or Gemini key when you stop. Claude keys can't do audio."],
+              ["off", "Off", "Type only."],
+            ] as [VoiceEngine, string, string][]).map(([id, label, hint]) => (
+              <View key={id}>
+                <Chip icon={(app.settings.voiceEngine ?? "chrome") === id ? "radio-button-on" : "radio-button-off"} label={label} on={(app.settings.voiceEngine ?? "chrome") === id} onPress={() => app.updateSettings({ voiceEngine: id })} />
+                <Muted v="tiny" style={{ marginTop: 4, marginLeft: space.s }}>{hint}</Muted>
+              </View>
+            ))}
+          </View>
+        ) : <Muted>On the phone app, speech is turned into text on the phone itself. Audio isn't sent anywhere.</Muted>}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s, marginTop: space.m }}>
+          <Chip icon={app.settings.speakReplies !== false ? "volume-high" : "volume-mute"} label={app.settings.speakReplies !== false ? "Read replies aloud in conversation mode" : "Replies are silent"} on={app.settings.speakReplies !== false} onPress={() => app.updateSettings({ speakReplies: app.settings.speakReplies === false })} />
+        </View>
+        <T v="small" style={{ fontWeight: "600", marginTop: space.m, marginBottom: space.xs }}>Language for voice and replies</T>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s }}>
+          {([["en-IN", "English"], ["hi-IN", "हिन्दी"], ["kn-IN", "ಕನ್ನಡ"], ["ta-IN", "தமிழ்"], ["te-IN", "తెలుగు"]] as [Lang, string][]).map(([l, label]) => (
+            <Chip key={l} label={label} on={app.profile.language === l} onPress={() => app.updateProfile({ language: l })} />
+          ))}
+        </View>
       </Section>
 
       <Section title="What VEDA helps with">

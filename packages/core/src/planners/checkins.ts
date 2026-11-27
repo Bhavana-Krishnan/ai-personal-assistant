@@ -1,6 +1,6 @@
 // Builds the list of local notifications the app should schedule. The app
 // cancels and re-schedules from this list whenever tasks or settings change.
-import type { CheckinPrefs, Task } from "../model.ts";
+import type { Bill, CheckinPrefs, Habit, Helper, MedReminder, Task } from "../model.ts";
 import { addDays, nextFriday, weekdayOf } from "../time.ts";
 
 export interface PlannedNotification {
@@ -28,6 +28,12 @@ export function planNotifications(opts: {
   modules: string[];
   vaccines?: { name: string; due: string; doneAt?: string | null }[];
   userName?: string;
+  bills?: Bill[];
+  helpers?: Helper[];
+  meds?: MedReminder[];
+  habits?: Habit[];
+  /** Birthdays, festivals and family events from Life.upcoming(). */
+  familyDates?: { id: string; title: string; date: string; prep: string[]; prepDays: number }[];
 }): PlannedNotification[] {
   const { prefs, today } = opts;
   const out: PlannedNotification[] = [];
@@ -67,6 +73,44 @@ export function planNotifications(opts: {
     const before = addDays(v.due, -2);
     if (before >= today) out.push({ id: `vax-${v.name}-pre`, at: `${before}T09:00`, route: "/baby", title: "Vaccine in 2 days", body: `${v.name} is due on ${v.due}.` });
     if (v.due >= today) out.push({ id: `vax-${v.name}-day`, at: `${v.due}T08:00`, route: "/baby", title: "Vaccine today", body: `${v.name} is due today.` });
+  }
+  const on = (m: string) => opts.modules.includes(m);
+  if (on("home")) {
+    for (const b of opts.bills ?? []) {
+      if (!b.active || b.autopay) continue;
+      const pre = addDays(b.nextDue, -b.remindDaysBefore);
+      const amt = b.amountInr ? ` (about ₹${b.amountInr})` : "";
+      if (b.remindDaysBefore > 0 && pre >= today) out.push({ id: `bill-${b.id}-pre`, at: `${pre}T09:00`, route: "/home", title: `${b.name} due in ${b.remindDaysBefore} day${b.remindDaysBefore > 1 ? "s" : ""}`, body: `Due on ${b.nextDue}${amt}.` });
+      if (b.nextDue >= today) out.push({ id: `bill-${b.id}-day`, at: `${b.nextDue}T09:00`, route: "/home", title: `${b.name} is due today`, body: `Tap to mark it paid${amt}.` });
+    }
+    for (const h of opts.helpers ?? []) {
+      if (!h.active) continue;
+      const [y, m] = today.split("-").map(Number) as [number, number];
+      let day = `${y}-${String(m).padStart(2, "0")}-${String(h.payDay).padStart(2, "0")}`;
+      if (day < today) day = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-${String(h.payDay).padStart(2, "0")}`;
+      out.push({ id: `helper-pay-${h.id}`, at: `${day}T10:00`, route: "/home", title: `${h.name}'s salary day`, body: "Tap to see this month's attendance and amount." });
+    }
+    for (const md of opts.meds ?? []) {
+      if (!md.active) continue;
+      for (const time of md.times) {
+        // Daily repeating reminder; day-of-week filters are applied when the app opens.
+        out.push({ id: `med-${md.id}-${time}`, at: `${today}T${time}`, repeat: "daily", route: "/home", title: `${md.person}: ${md.medicine}`, body: md.notes ? md.notes : "Tap to mark it given." });
+      }
+    }
+  }
+  if (on("family")) {
+    for (const f of opts.familyDates ?? []) {
+      if (f.prepDays > 0 && f.prep.length) {
+        const pre = addDays(f.date, -f.prepDays);
+        if (pre >= today) out.push({ id: `fam-${f.id}-prep`, at: `${pre}T19:00`, route: "/family", title: `${f.title} in ${f.prepDays} days`, body: `Plan ahead: ${f.prep.slice(0, 3).join(", ")}.` });
+      }
+      if (f.date >= today) out.push({ id: `fam-${f.id}-day`, at: `${f.date}T08:00`, route: "/family", title: f.title, body: "Today." });
+    }
+  }
+  if (on("growth")) {
+    for (const h of opts.habits ?? []) {
+      if (h.active && h.remindAt) out.push({ id: `habit-${h.id}`, at: `${today}T${h.remindAt}`, repeat: "daily", route: "/growth", title: h.title, body: h.kind === "me_time" ? "Your time. Take it." : "A small step today?" });
+    }
   }
   for (const t of open) {
     if (t.due && t.due.length > 10 && t.due.slice(0, 10) >= today) {

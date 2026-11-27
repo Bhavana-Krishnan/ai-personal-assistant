@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { inr, nextStep, planDay, localParts, type CalEvent, type Task } from "@veda/core";
+import { daysUntil, inr, nextStep, planDay, localParts, weekdayOf, type CalEvent, type Task } from "@veda/core";
 import { useApp, useData } from "../../src/state/AppContext";
 import { Banner, Button, Check, Divider, Empty, Meter, Muted, Row, Screen, Section, Sheet, T } from "../../src/ui/kit";
 import { space, useTheme } from "../../src/ui/theme";
 
 function greeting(hour: number) { return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"; }
 
-type Item = { key: string; time: string; title: string; sub?: string; kind: "event" | "task" | "baby"; task?: Task; done?: boolean };
+type Item = { key: string; time: string; title: string; sub?: string; kind: "event" | "task" | "baby" | "block"; task?: Task; done?: boolean };
 
 export default function Today() {
   const app = useApp();
@@ -21,7 +21,8 @@ export default function Today() {
     const snap = await v.snapshot();
     const baby = snap.babies[0];
     const routine = baby ? await v.routine(baby.id) : [];
-    return { snap, baby, routine };
+    const [bills, family, meds, waiting] = await Promise.all([v.life.billsDue(3), v.life.upcoming(7), v.life.meds(), v.life.waiting()]);
+    return { snap, baby, routine, bills, family, meds, waiting };
   });
 
   const now = app.veda.now();
@@ -29,11 +30,16 @@ export default function Today() {
   const day = app.veda.today();
 
   if (!data) return <Screen><View /></Screen>;
-  const { snap, baby, routine } = data;
+  const { snap, baby, routine, bills, family, meds, waiting } = data;
+  const wd = weekdayOf(day);
+  const blocks = (app.profile.focusBlocks ?? []).filter((b) => b.days.includes(wd));
+  const medsDue = meds.filter((m) => !m.days.length || m.days.includes(wd)).flatMap((m) => m.times.filter((tm) => !m.log.some((l) => l.date === day && l.time === tm)).map((tm) => ({ m, tm }))).sort((a, b) => a.tm.localeCompare(b.tm));
+  const lateWaiting = waiting.filter((w) => w.due && w.due < day);
   const on = (m: string) => snap.modules.includes(m as any);
 
   const items: Item[] = [
-    ...snap.events.map((e: CalEvent) => ({ key: e.id, time: e.start.slice(11, 16), title: e.title, sub: e.end ? `until ${e.end.slice(11, 16)}` : undefined, kind: "event" as const })),
+    ...snap.events.map((e: CalEvent) => ({ key: e.id, time: e.start.slice(11, 16), title: e.title, sub: [e.end ? `until ${e.end.slice(11, 16)}` : null, e.note].filter(Boolean).join(" · ") || undefined, kind: "event" as const })),
+    ...blocks.map((b) => ({ key: b.id, time: b.start, title: b.label, sub: `${b.kind === "me_time" ? "Me-time" : "Focus"} until ${b.end} · protected`, kind: "block" as const })),
     ...snap.due.filter((x) => x.due && x.due.length > 10 && x.due.startsWith(day)).map((x) => ({ key: x.id, time: x.due!.slice(11, 16), title: x.title, kind: "task" as const, task: x })),
   ].sort((a, b) => a.time.localeCompare(b.time));
   const upcoming = items.filter((i) => i.time >= now.slice(11, 16)).slice(0, 6);
@@ -50,10 +56,14 @@ export default function Today() {
         `Work hours ${p.workStart}-${p.workEnd}.`,
         `Fixed events: ${JSON.stringify(snap.events.filter((e) => !e.planDate).map((e) => ({ title: e.title, start: e.start.slice(11, 16), end: e.end?.slice(11, 16) })))}`,
         `Open tasks: ${JSON.stringify(snap.tasks.slice(0, 15).map((x) => ({ id: x.id, title: x.title, priority: x.priority, due: x.due })))}`,
+        blocks.length ? `Protected blocks today (leave empty): ${JSON.stringify(blocks.map((b) => ({ label: b.label, start: b.start, end: b.end })))}` : "",
+        bills.length ? `Bills due soon (suggest a short slot to pay): ${bills.map((b) => `${b.name} on ${b.nextDue}`).join("; ")}` : "",
         baby ? `Baby routine: ${JSON.stringify(routine.map((r) => ({ time: r.time, activity: r.activity })))}` : "",
       ].join("\n");
       const slots = await planDay(ctx, context);
-      await app.veda.applyPlan(day, slots.filter((s) => s.time >= now.slice(11, 16)));
+      const inBlock = (tm: string) => blocks.some((b) => tm >= b.start && tm < b.end);
+      await app.veda.undoable("Today's plan", () => app.veda.applyPlan(day, slots.filter((s) => s.time >= now.slice(11, 16) && !inBlock(s.time))));
+      app.noteUndoable();
       app.refresh();
     } catch (e: any) { setErr(e?.message ?? String(e)); }
     finally { setPlanning(false); }
@@ -77,7 +87,7 @@ export default function Today() {
             <View key={i.key}>
               {n > 0 ? <Divider /> : null}
               <Row
-                left={<View style={{ width: 52 }}><T v="time" color={i.kind === "event" ? t.text : t.muted}>{i.time}</T></View>}
+                left={<View style={{ width: 52 }}><T v="time" color={i.kind === "task" ? t.muted : i.kind === "block" ? t.good : t.text}>{i.time}</T></View>}
                 title={i.title} subtitle={i.sub}
                 right={i.task ? <Check on={i.task.status === "done"} label={`Mark ${i.title} done`} onPress={() => toggle(i.task!)} /> : undefined}
               />
@@ -98,6 +108,38 @@ export default function Today() {
             ))}
           </Sheet>
           {untimed.length > 8 ? <Button small kind="quiet" label={`See all ${untimed.length}`} onPress={() => router.push("/tasks")} style={{ alignSelf: "flex-start", marginTop: space.s }} /> : null}
+        </Section>
+      )}
+
+      {(bills.length > 0 || medsDue.length > 0 || family.length > 0 || lateWaiting.length > 0) && (
+        <Section title="Don't forget">
+          <Sheet>
+            {bills.map((b, n) => (
+              <View key={b.id}>
+                {n > 0 ? <Divider /> : null}
+                <Row title={b.name} subtitle={`${b.amountInr ? `${inr(b.amountInr)} · ` : ""}${daysUntil(day, b.nextDue) <= 0 ? "due today" : `due ${b.nextDue}`}`}
+                  right={<Button small kind="quiet" label="Paid" onPress={async () => { await app.veda.life.payBill(b.id); app.refresh(); }} />} />
+              </View>
+            ))}
+            {medsDue.slice(0, 4).map(({ m, tm }, n) => (
+              <View key={`${m.id}-${tm}`}>
+                {n + bills.length > 0 ? <Divider /> : null}
+                <Row left={<Check on={false} label={`Given ${m.medicine}`} onPress={async () => { await app.veda.life.markMedGiven(m.id, tm); app.refresh(); }} />} title={`${tm}  ${m.person}: ${m.medicine}`} subtitle={m.notes} />
+              </View>
+            ))}
+            {family.slice(0, 3).map((f, n) => (
+              <View key={f.id}>
+                {n + bills.length + medsDue.length > 0 ? <Divider /> : null}
+                <Row onPress={() => router.push("/family")} title={f.title} subtitle={f.inDays === 0 ? "today" : f.inDays === 1 ? "tomorrow" : `in ${f.inDays} days${f.prep.length ? ` · prepare: ${f.prep.slice(0, 2).join(", ")}` : ""}`} />
+              </View>
+            ))}
+            {lateWaiting.slice(0, 2).map((w) => (
+              <View key={w.id}>
+                <Divider />
+                <Row onPress={() => router.push("/work")} title={`Still waiting: ${w.item}`} subtitle={`${w.person} · was due ${w.due}`} />
+              </View>
+            ))}
+          </Sheet>
         </Section>
       )}
 

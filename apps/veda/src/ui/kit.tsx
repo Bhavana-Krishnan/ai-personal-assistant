@@ -24,9 +24,9 @@ export function T({ children, v = "body", color, style, numberOfLines }: { child
   return <Text numberOfLines={numberOfLines} style={[type[v] as TextStyle, { color: color ?? t.text }, style]}>{children}</Text>;
 }
 
-export function Muted({ children, v = "small", style }: { children: React.ReactNode; v?: keyof typeof type; style?: StyleProp<TextStyle> }) {
+export function Muted({ children, v = "small", style, numberOfLines }: { children: React.ReactNode; v?: keyof typeof type; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   const t = useTheme();
-  return <T v={v} color={t.muted} style={style}>{children}</T>;
+  return <T v={v} color={t.muted} style={style} numberOfLines={numberOfLines}>{children}</T>;
 }
 
 export function Section({ title, action, children, style }: { title: string; action?: React.ReactNode; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {

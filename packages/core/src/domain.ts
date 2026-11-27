@@ -4,19 +4,30 @@ import type {
   PantryItem, Priority, Profile, RoutineStep, Spend, Task, Vaccine, Application, AppStatus, UsageRecord,
 } from "./model.ts";
 import { DEFAULT_PROFILE, DEFAULT_SETTINGS } from "./model.ts";
-import { newId, type Store } from "./store.ts";
+import { newId, UndoableStore, type Store } from "./store.ts";
+import { Life } from "./life.ts";
 import { addDays, nowIso, normDateTime, today, type Clock } from "./time.ts";
 import { addListToPantry, buildMonthlyList, buildWeeklyVegList, budgetStatus, mealsForWeek } from "./planners/grocery.ts";
 import { buildRoutine, shiftRoutine } from "./planners/baby.ts";
 import type { PlanSlot } from "./jobs.ts";
 
 export class Veda {
-  store: Store;
+  store: UndoableStore;
   clock: Clock;
+  life: Life;
   constructor(store: Store, clock: Clock) {
-    this.store = store;
+    this.store = store instanceof UndoableStore ? store : new UndoableStore(store);
     this.clock = clock;
+    this.life = new Life(this);
   }
+
+  /** Group the changes made inside `fn` so the user can undo them in one tap. */
+  async undoable<T>(label: string, fn: () => Promise<T>): Promise<T> {
+    this.store.begin(label, this.now());
+    try { return await fn(); } finally { this.store.end(); }
+  }
+  lastChange() { return this.store.last(); }
+  undo() { return this.store.undo(); }
 
   now() { return nowIso(this.clock); }
   today() { return today(this.clock); }
@@ -106,7 +117,9 @@ export class Veda {
       const [h, m] = s.time.split(":").map(Number) as [number, number];
       const endMin = h * 60 + m + s.durationMin;
       const end = `${day}T${String(Math.floor(endMin / 60) % 24).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
-      out.push(await this.addEvent({ title: s.title, start: `${day}T${s.time}`, end, category: s.category, remindMin: 5, planDate: day }));
+      const ev = await this.addEvent({ title: s.title, start: `${day}T${s.time}`, end, category: s.category, remindMin: 5, planDate: day });
+      if (s.why) { ev.note = s.why; await this.store.put("events", ev); }
+      out.push(ev);
     }
     return out;
   }
@@ -131,7 +144,16 @@ export class Veda {
     });
     const created: Task[] = [];
     for (const a of mine) created.push(await this.addTask({ title: a.task, due: a.due ?? null, priority: "high", category: "work", source: `meeting:${id}`, notes: `From meeting: ${m.title}` }));
-    return { meeting: m, tasks: created };
+    // Everyone else's items go on the "waiting on others" list (once per meeting).
+    const already = new Set((await this.life.waiting()).filter((w) => w.source === `meeting:${id}`).map((w) => `${w.person}|${w.item}`));
+    let waiting = 0;
+    for (const a of minutes.actions.filter((x) => !mine.includes(x) && x.owner.trim())) {
+      if (already.has(`${a.owner}|${a.task}`)) continue;
+      const who = m.attendees.find((p) => p.name.toLowerCase().startsWith(a.owner.toLowerCase().split(" ")[0] ?? ""));
+      await this.life.addWaiting({ person: a.owner, item: a.task, due: a.due ?? null, source: `meeting:${id}`, contact: who?.email ?? who?.phone });
+      waiting++;
+    }
+    return { meeting: m, tasks: created, waiting };
   }
   async deleteMeeting(id: string) { await this.store.remove("meetings", id); }
 

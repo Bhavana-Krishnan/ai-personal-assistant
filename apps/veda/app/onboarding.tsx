@@ -15,6 +15,9 @@ const MODULES: { id: ModuleId; label: string; hint: string }[] = [
   { id: "meetings", label: "Meetings", hint: "Record, get minutes, share" },
   { id: "baby", label: "Baby", hint: "Routine, logs, meals, vaccines" },
   { id: "groceries", label: "Groceries", hint: "Monthly list, Friday veggies, budget" },
+  { id: "home", label: "Home", hint: "Bills, household help, family medicines" },
+  { id: "family", label: "Family", hint: "Birthdays, school events, festivals" },
+  { id: "growth", label: "For you", hint: "Habits, me-time, goals, journal" },
   { id: "career", label: "Job search", hint: "Track applications" },
 ];
 
@@ -138,7 +141,7 @@ export default function Onboarding() {
           </View>
           <Section title="Language">
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s }}>
-              {([["en-IN", "English"], ["hi-IN", "हिन्दी"], ["ta-IN", "தமிழ்"], ["te-IN", "తెలుగు"]] as [Lang, string][]).map(([l, label]) => (
+              {([["en-IN", "English"], ["hi-IN", "हिन्दी"], ["kn-IN", "ಕನ್ನಡ"], ["ta-IN", "தமிழ்"], ["te-IN", "తెలుగు"]] as [Lang, string][]).map(([l, label]) => (
                 <Chip key={l} label={label} on={p.language === l} onPress={() => setP({ ...p, language: l })} />
               ))}
             </View>

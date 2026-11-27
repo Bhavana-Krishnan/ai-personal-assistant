@@ -12,8 +12,15 @@ export default function More() {
   const t = useTheme();
   const items: { icon: IconName; title: string; sub: string; href: string; show?: boolean }[] = [
     { icon: "chatbubble-ellipses-outline", title: "Ask VEDA", sub: "Chat about anything in your day", href: "/chat" },
+    { icon: "mic-circle-outline", title: "Talk to VEDA", sub: "Hands-free conversation, answers out loud", href: "/chat?talk=1" },
+    { icon: "document-text-outline", title: "Notes and voice notes", sub: "Search everything you've said", href: "/notes" },
     { icon: "checkbox-outline", title: "All tasks", sub: "Open, done and dropped", href: "/tasks" },
-    { icon: "briefcase-outline", title: "Job search", sub: "Applications and follow-ups", href: "/career", show: app.settings.modules.includes("career") },
+    { icon: "home-outline", title: "Home", sub: "Bills, household help, family medicines", href: "/home", show: app.settings.modules.includes("home") },
+    { icon: "gift-outline", title: "Family", sub: "Birthdays, school events, festivals", href: "/family", show: app.settings.modules.includes("family") },
+    { icon: "restaurant-outline", title: "What can I cook?", sub: "Recipes from what's at home", href: "/recipes", show: app.settings.modules.includes("groceries") || app.settings.modules.includes("home") },
+    { icon: "briefcase-outline", title: "Work", sub: "Waiting on others, write in my voice", href: "/work" },
+    { icon: "leaf-outline", title: "For you", sub: "Habits, me-time, goals, journal", href: "/growth", show: app.settings.modules.includes("growth") },
+    { icon: "school-outline", title: "Job search", sub: "Applications and follow-ups", href: "/career", show: app.settings.modules.includes("career") },
     { icon: "bulb-outline", title: "What VEDA knows", sub: "Everything remembered about you", href: "/memory" },
     { icon: "settings-outline", title: "Settings", sub: "AI provider, modules, reminders, privacy", href: "/settings" },
   ];

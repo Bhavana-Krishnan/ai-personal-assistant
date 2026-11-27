@@ -2,10 +2,10 @@
 
 VEDA plans your day around work, baby and home. Speak what's on your mind and it becomes tasks, reminders and shopping items. Record a meeting and get minutes to share on WhatsApp or email. It keeps the monthly groceries and the Friday vegetable run inside a budget you set in rupees.
 
-- **Phone and web from one codebase** (Expo: iOS, Android, browser)
+- **Android app, desktop app and website from one codebase** (Expo + installable web app). See [docs/RELEASE.md](docs/RELEASE.md)
 - **Private by default:** all data on the device, keys in the phone's keychain, no VEDA server or account
 - **Bring your own key:** Claude (Anthropic), OpenAI or Google Gemini
-- **India first:** ₹ budgets, IST, Indian staples and seasonal vegetables, English, Hindi, Tamil and Telugu
+- **India first:** ₹ budgets, IST, Indian staples and seasonal vegetables, festivals, household help, English, Hindi, Kannada, Tamil and Telugu
 
 Full product and technical spec: [docs/SPEC.md](docs/SPEC.md).
 
@@ -37,7 +37,7 @@ On first launch VEDA asks for your AI key, tests it live, and walks you through 
 
 ```bash
 cd packages/core
-npm test          # 19 tests, no API key needed (uses Node's built-in TypeScript support)
+npm test          # 32 tests, no API key needed (uses Node's built-in TypeScript support)
 npx tsc --noEmit -p .
 ```
 
@@ -53,7 +53,16 @@ npx tsc --noEmit -p .
 | Baby: age-based routine, quick logs, shift routine, food ideas, week meal plan via AI, vaccine dates with reminders, caregiver share | Built |
 | Groceries: monthly list and Friday vegetable list fitted to budget, pantry, spend log, WhatsApp and Blinkit/Zepto copy | Built |
 | Chat with tools, drafts you approve before sending; memory screen; tasks; job tracker; settings, usage meter, export, delete all | Built |
-| Web tab-audio recording + in-browser Whisper, receipt scan, phone calendar sync, app lock, widgets | Planned (see spec roadmap) |
+| Voice everywhere: on-device on phones; on the web, browser speech (default, labelled: audio goes to Google) or your OpenAI/Gemini key; every spoken note saved as text | Built |
+| Conversation mode: talk hands-free, VEDA answers out loud and listens again | Built |
+| Search everything you've said or saved (voice notes, meetings, notes, memory, tasks, bills, people) | Built |
+| Home: bills and renewals with reminders, household help attendance/advances/salary, family medicine reminders (as prescribed), recipes from what's at home | Built |
+| Family: birthdays, anniversaries, school events, Indian festivals 2026–27 with prep checklists | Built |
+| Work: waiting on others (auto-filled from minutes) with follow-up drafts, drafts in your own writing style, protected focus blocks | Built |
+| For you: habits with streaks, me-time, goals split into tasks, journal by voice, weekly reflection | Built |
+| Undo for every batch of changes VEDA makes; "why" shown on planned slots | Built |
+| Android build profiles (APK for testing, AAB for Play Store), installable desktop app with offline support, website on GitHub Pages, privacy policy | Built |
+| In-browser private Whisper, receipt scan, phone calendar sync, app lock, widgets, iPhone release | Planned |
 
 ## Privacy
 

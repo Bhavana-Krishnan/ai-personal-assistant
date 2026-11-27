@@ -6,6 +6,9 @@ import { useFonts, Baloo2_600SemiBold, Baloo2_700Bold } from "@expo-google-fonts
 import { AppProvider, useApp } from "../src/state/AppContext";
 import { onNotificationRoute } from "../src/services/notify";
 import { useTheme } from "../src/ui/theme";
+import { setupInstallableApp } from "../src/services/installApp";
+
+setupInstallableApp();
 
 function Gate() {
   const { settings } = useApp();

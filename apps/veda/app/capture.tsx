@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { parseCapture, parseStandup, standupText, nextFriday, type CapturedItem, type Standup } from "@veda/core";
 import { useApp } from "../src/state/AppContext";
-import { useVoice, voiceAvailableHere } from "../src/services/voice";
+import { useVoice, voiceAvailableHere, voicePrivacyNote } from "../src/services/voice";
 import { Banner, Button, Check, Divider, Field, IconButton, Muted, Row, Screen, Segmented, Sheet, T } from "../src/ui/kit";
 import { ShareBar } from "../src/ui/ShareBar";
 import { palette, radius, space, useTheme } from "../src/ui/theme";
@@ -18,7 +18,10 @@ export default function Capture() {
   const t = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<Mode>(params.mode === "standup" ? "standup" : "capture");
-  const voice = useVoice({ lang: app.profile.language });
+  const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
+  useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
+  const voice = useVoice({ lang: app.profile.language, transcribe: tx });
+  const [spoken, setSpoken] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -27,7 +30,7 @@ export default function Capture() {
   const [saved, setSaved] = useState<string | null>(null);
   const canSpeak = voiceAvailableHere();
 
-  useEffect(() => { if (voice.text) setTyped(voice.text); }, [voice.text]);
+  useEffect(() => { if (voice.text) { setTyped(voice.text); setSpoken(true); } }, [voice.text]);
   const text = voice.state === "listening" ? voice.fullText : typed;
 
   async function process() {
@@ -40,10 +43,24 @@ export default function Capture() {
     finally { setBusy(false); }
   }
 
+  /** Keep what was said, word for word, so it's searchable later. */
+  async function keepVoiceNote() { if (spoken && typed.trim()) { await app.veda.life.addVoiceNote(typed); setSpoken(false); } }
+
+  async function saveAsNote() {
+    await app.veda.undoable("Voice note", async () => {
+      if (spoken) await app.veda.life.addVoiceNote(typed); else await app.veda.addNote("Note", typed.trim());
+    });
+    setSpoken(false); app.noteUndoable(); app.refresh();
+    setSaved("Saved to your notes."); setTyped(""); voice.reset();
+  }
+
   async function saveItems() {
     if (!items) return;
     const v = app.veda;
     let n = 0;
+    v.store.begin("Brain dump", v.now());
+    try {
+    await keepVoiceNote();
     const babies = await v.babies();
     for (const i of items.filter((x) => x.keep)) {
       if (i.kind === "task") await v.addTask({ title: i.title, due: i.when, priority: i.priority, category: i.category });
@@ -59,6 +76,8 @@ export default function Capture() {
       } else if (i.kind === "baby_log" && babies[0]) await v.logBaby(babies[0].id, guessBabyKind(i.title), { text: i.title }, i.when ?? undefined);
       n++;
     }
+    } finally { v.store.end(); }
+    app.noteUndoable();
     app.refresh();
     setSaved(`Saved ${n} item${n === 1 ? "" : "s"}.`);
     setItems(null); setTyped(""); voice.reset();
@@ -67,8 +86,12 @@ export default function Capture() {
   async function saveStandup() {
     if (!standup) return;
     const day = app.veda.today();
-    await app.veda.addNote(`Standup ${day}`, standupText(standup, day, app.profile.name));
-    for (const s of standup.today) await app.veda.addTask({ title: s, due: day, category: "work", source: `standup:${day}` });
+    await app.veda.undoable(`Standup ${day}`, async () => {
+      await keepVoiceNote();
+      await app.veda.addNote(`Standup ${day}`, standupText(standup, day, app.profile.name));
+      for (const s of standup.today) await app.veda.addTask({ title: s, due: day, category: "work", source: `standup:${day}` });
+    });
+    app.noteUndoable();
     app.refresh();
     setSaved(`Standup saved. ${standup.today.length} item${standup.today.length === 1 ? "" : "s"} added to today.`);
   }
@@ -92,10 +115,11 @@ export default function Capture() {
             style={({ pressed }) => ({ width: 112, height: 112, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: listening ? palette.chilli : pressed ? palette.haldiDeep : palette.haldi })}>
             <Ionicons name={listening ? "stop" : "mic"} size={44} color={listening ? "#fff" : palette.ink} />
           </Pressable>
-          <Muted style={{ marginTop: space.s }}>{listening ? "Listening on this phone. Tap to stop." : "Tap to speak"}</Muted>
+          <Muted style={{ marginTop: space.s }}>{voice.state === "transcribing" ? "Turning your recording into text…" : listening ? "Listening. Tap to stop." : "Tap to speak"}</Muted>
+          {Platform.OS === "web" ? <Muted v="tiny" style={{ marginTop: space.xs, textAlign: "center", maxWidth: 420 }}>{voicePrivacyNote()}</Muted> : null}
         </View>
       ) : (
-        <Banner text={Platform.OS === "web" ? "On the web, type or paste here. Voice runs on the phone app, on the device." : "This phone can't recognise speech offline, so VEDA won't send your voice anywhere. Type instead, or use the keyboard's mic."} />
+        <Banner text={Platform.OS === "web" ? `${voicePrivacyNote()} This browser can't use that option, so type here or pick another option in Settings → Voice.` : "This phone can't recognise speech offline, so VEDA won't send your voice anywhere. Type instead, or use the keyboard's mic."} />
       )}
       {voice.state === "denied" ? <Banner tone="bad" text="Microphone access is off. Turn it on in your phone's settings for VEDA." /> : null}
       {voice.error ? <Banner tone="bad" text={voice.error} /> : null}
@@ -105,7 +129,12 @@ export default function Capture() {
       {err ? <Banner tone="bad" text={err} /> : null}
       {saved ? <Banner text={saved} action={<Button small kind="quiet" label="Done" onPress={() => router.back()} />} /> : null}
 
-      {!items && !standup && <Button kind="primary" label={mode === "standup" ? "Sort my standup" : "Sort this out"} busy={busy} disabled={!text.trim() || listening} onPress={process} />}
+      {!items && !standup && (
+        <View style={{ flexDirection: "row", gap: space.s }}>
+          {mode === "capture" ? <Button kind="quiet" label="Just save as a note" disabled={!text.trim() || listening} onPress={saveAsNote} /> : null}
+          <Button style={{ flex: 1 }} kind="primary" label={mode === "standup" ? "Sort my standup" : "Sort this out"} busy={busy} disabled={!text.trim() || listening} onPress={process} />
+        </View>
+      )}
 
       {items && (
         <View style={{ marginTop: space.l }}>

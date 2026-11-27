@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import { CONSENT_LINE, captionsToText } from "@veda/core";
 import { useApp, useData } from "../../src/state/AppContext";
-import { useVoice, voiceAvailableHere } from "../../src/services/voice";
+import { useVoice, voiceAvailableHere, voicePrivacyNote } from "../../src/services/voice";
 import { Banner, Button, Divider, Empty, Field, Muted, Row, Screen, Section, Sheet, T } from "../../src/ui/kit";
 import { space, useTheme } from "../../src/ui/theme";
 
@@ -21,14 +21,28 @@ export default function Meetings() {
   const [recording, setRecording] = useState(false);
   const [paste, setPaste] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const voice = useVoice({ lang: app.profile.language, continuous: true, persistAudio: true });
+  const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
+  useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
+  const voice = useVoice({ lang: app.profile.language, continuous: true, persistAudio: true, transcribe: tx });
   const canRecord = voiceAvailableHere();
 
   async function startRecording() { setErr(null); await voice.start(); setRecording(true); }
 
+  // The provider engine only has text after stop() finishes transcribing.
+  const [pendingSave, setPendingSave] = useState(false);
+  useEffect(() => {
+    if (!pendingSave || voice.state === "transcribing") return;
+    setPendingSave(false);
+    finishSave();
+  }, [pendingSave, voice.state]);
+
   async function stopRecording() {
-    voice.stop();
+    await voice.stop();
     setRecording(false);
+    setPendingSave(true);
+  }
+
+  async function finishSave() {
     const transcript = voice.fullText.trim();
     if (!transcript) { setErr("Nothing was picked up. Check the microphone and try again."); return; }
     const m = await app.veda.createMeeting({ title: title.trim() || "Meeting", transcript, audioUri: voice.audioUri, durationS: voice.elapsedS() });
@@ -69,7 +83,7 @@ export default function Meetings() {
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.bad }} />
               <T style={{ fontWeight: "700" }}>Recording {title ? `“${title}”` : ""}</T>
             </View>
-            <Muted v="tiny">Transcribing on this phone. Audio stays here.</Muted>
+            <Muted v="tiny">{Platform.OS === "web" ? voicePrivacyNote() : "Transcribing on this phone. Audio stays here."}</Muted>
             <T v="small" numberOfLines={6}>{voice.fullText || "Listening…"}</T>
             <Button kind="danger" icon="stop" label="Stop and save" onPress={stopRecording} />
           </View>
@@ -82,7 +96,7 @@ export default function Meetings() {
                 <Button kind="accent" icon="radio-button-on" label="Start recording" onPress={startRecording} style={{ marginTop: space.m }} />
               </>
             ) : (
-              <Banner text={Platform.OS === "web" ? "Recording on the web arrives in the next version (it will capture a Meet or Zoom tab). For now, upload or paste the transcript." : "This phone can't transcribe offline, so recording is off to keep audio private. Upload or paste a transcript instead."} />
+              <Banner text={Platform.OS === "web" ? `${voicePrivacyNote()} This browser can't record with that option. Try Chrome or Edge, change Settings → Voice, or upload a transcript.` : "This phone can't transcribe offline, so recording is off to keep audio private. Upload or paste a transcript instead."} />
             )}
             <View style={{ flexDirection: "row", gap: space.s, marginTop: space.m }}>
               <Button style={{ flex: 1 }} kind="quiet" icon="document-text-outline" label="Upload transcript" onPress={upload} />

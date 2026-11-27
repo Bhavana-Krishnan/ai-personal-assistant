@@ -13,3 +13,6 @@ export * from "./planners/baby.ts";
 export * from "./planners/checkins.ts";
 export { MONTHLY_CATALOGUE, VEG_CATALOGUE } from "./planners/catalogue.ts";
 export { TOOLS, toolsFor, toolSpecs, runTool, type ToolDef, type ToolDraft, type ToolEnv } from "./tools/index.ts";
+export * from "./life.ts";
+export { FESTIVALS, FESTIVAL_NOTE, festivalsFor, festivalEvents } from "./planners/festivals.ts";
+export { LIFE_TOOLS } from "./tools/life.ts";

@@ -49,9 +49,10 @@ export default function MeetingDetail() {
   async function save() {
     if (!draft) return;
     await app.veda.updateMeeting(m!.id, { attendees: parsedAttendees() });
-    const { tasks } = await app.veda.saveMinutes(m!.id, draft, app.profile.name);
-    app.refresh();
-    setNote(tasks.length ? `Saved. ${tasks.length} of your action item${tasks.length > 1 ? "s were" : " was"} added to your tasks.` : "Saved.");
+    const { tasks, waiting } = await app.veda.undoable(`Minutes: ${m!.title}`, () => app.veda.saveMinutes(m!.id, draft, app.profile.name));
+    app.noteUndoable(); app.refresh();
+    const parts = [tasks.length ? `${tasks.length} of your action item${tasks.length > 1 ? "s" : ""} added to your tasks` : null, waiting ? `${waiting} added to Waiting on others` : null].filter(Boolean);
+    setNote(parts.length ? `Saved. ${parts.join("; ")}.` : "Saved.");
   }
 
   async function remove() { await app.veda.deleteMeeting(m!.id); app.refresh(); router.back(); }

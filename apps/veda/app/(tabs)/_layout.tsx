@@ -3,6 +3,7 @@ import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Tabs, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../src/state/AppContext";
+import { UndoBar } from "../../src/ui/UndoBar";
 import { palette, radius, useTheme } from "../../src/ui/theme";
 
 /** The Speak button: the one turmeric element on every screen. */
@@ -51,6 +52,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="groceries" options={{ title: "Groceries", tabBarIcon: icon("basket-outline"), href: on("groceries") ? undefined : null }} />
         <Tabs.Screen name="more" options={{ title: "More", tabBarIcon: icon("ellipsis-horizontal-circle-outline") }} />
       </Tabs>
+      <UndoBar bottom={wide ? 100 : 150} />
       <SpeakButton wide={wide} />
     </View>
   );

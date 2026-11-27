@@ -54,3 +54,41 @@ export function newId(prefix = ""): string {
   counter += 1;
   return `${prefix}${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
+
+export interface ChangeBatch { label: string; at: string; changes: { col: Collection; id: string; before: unknown | null }[] }
+
+/** Wraps a Store and remembers what each batch of changes overwrote, so VEDA's
+ *  actions (a chat turn, saving a brain dump, re-planning the day) can be undone. */
+export class UndoableStore implements Store {
+  private inner: Store;
+  private open: ChangeBatch | null = null;
+  private history: ChangeBatch[] = [];
+  constructor(inner: Store) { this.inner = inner; }
+
+  begin(label: string, at: string) { if (!this.open) this.open = { label, at, changes: [] }; }
+  end(): ChangeBatch | null {
+    const b = this.open; this.open = null;
+    if (b && b.changes.length) { this.history.push(b); if (this.history.length > 20) this.history.shift(); return b; }
+    return null;
+  }
+  last(): ChangeBatch | null { return this.history[this.history.length - 1] ?? null; }
+  async undo(): Promise<ChangeBatch | null> {
+    const b = this.history.pop(); if (!b) return null;
+    for (const c of [...b.changes].reverse()) {
+      if (c.before === null) await this.inner.remove(c.col, c.id);
+      else await this.inner.put(c.col, c.before as { id: string });
+    }
+    return b;
+  }
+  private async record(col: Collection, id: string) {
+    if (!this.open || this.open.changes.some((c) => c.col === col && c.id === id)) return;
+    this.open.changes.push({ col, id, before: await this.inner.get(col, id) });
+  }
+  get<T extends { id: string }>(c: Collection, id: string) { return this.inner.get<T>(c, id); }
+  list<T extends { id: string }>(c: Collection) { return this.inner.list<T>(c); }
+  async put<T extends { id: string }>(c: Collection, item: T) { await this.record(c, item.id); return this.inner.put(c, item); }
+  async remove(c: Collection, id: string) { await this.record(c, id); return this.inner.remove(c, id); }
+  getSetting<T>(k: string, f: T) { return this.inner.getSetting(k, f); }
+  setSetting<T>(k: string, v: T) { return this.inner.setSetting(k, v); }
+  clearAll() { this.history = []; this.open = null; return this.inner.clearAll(); }
+}

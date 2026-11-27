@@ -129,16 +129,58 @@ export function standupText(s: Standup, date: string, name?: string): string {
 
 // ── Daily plan ─────────────────────────────────────────────────────────────────
 
-export interface PlanSlot { time: string; title: string; durationMin: number; category: string; taskId?: string | null }
+export interface PlanSlot { time: string; title: string; durationMin: number; category: string; taskId?: string | null; why?: string }
 export function validatePlan(v: unknown): PlanSlot[] {
   const arr = Array.isArray(v) ? v : Array.isArray((v as any)?.slots) ? (v as any).slots : null;
   if (!arr) throw new Error("expected slots");
   return arr
-    .map((s: any) => ({ time: asString(s?.time).slice(0, 5), title: asString(s?.title ?? s?.activity).trim(), durationMin: Math.max(5, Math.min(480, Number(s?.durationMin ?? s?.duration_min ?? 30) || 30)), category: asString(s?.category, "general"), taskId: s?.taskId ? asString(s.taskId) : null }))
+    .map((s: any) => ({ time: asString(s?.time).slice(0, 5), title: asString(s?.title ?? s?.activity).trim(), durationMin: Math.max(5, Math.min(480, Number(s?.durationMin ?? s?.duration_min ?? 30) || 30)), category: asString(s?.category, "general"), taskId: s?.taskId ? asString(s.taskId) : null, why: s?.why ? asString(s.why).slice(0, 140) : undefined }))
     .filter((s: PlanSlot) => /^\d{2}:\d{2}$/.test(s.time) && s.title);
 }
 export async function planDay(ctx: JobContext, context: string): Promise<PlanSlot[]> {
   const system = `You plan a realistic day for a working parent. Keep fixed events where they are, fit tasks into free time by priority, leave buffers, and respect the baby routine and sleep time.
-Return JSON: {"slots": [{"time": "HH:MM", "title": "...", "durationMin": 30, "category": "work|home|baby|study|business|break|meal", "taskId": "id of the task this slot is for, or null"}]}. Do not repeat fixed events in the slots.`;
+Return JSON: {"slots": [{"time": "HH:MM", "title": "...", "durationMin": 30, "category": "work|home|baby|study|business|break|meal", "taskId": "id of the task this slot is for, or null", "why": "one short reason for this time"}]}. Do not repeat fixed events in the slots. Never schedule anything inside protected focus or me-time blocks.`;
   return jsonJob(ctx, "plan_day", system, context, validatePlan, 2000);
+}
+
+// ── Recipes from what's at home ────────────────────────────────────────────────
+
+export interface Recipe { name: string; forWho: "family" | "baby" | "both"; minutes: number; uses: string[]; missing: string[]; steps: string[] }
+export function validateRecipes(v: unknown): Recipe[] {
+  const arr = Array.isArray(v) ? v : Array.isArray((v as any)?.recipes) ? (v as any).recipes : null;
+  if (!arr) throw new Error("expected recipes");
+  return arr.map((r: any) => ({
+    name: asString(r?.name).trim(), forWho: ["family", "baby", "both"].includes(r?.forWho) ? r.forWho : "family",
+    minutes: Math.max(5, Math.min(240, Number(r?.minutes) || 30)), uses: asStringArray(r?.uses), missing: asStringArray(r?.missing), steps: asStringArray(r?.steps).slice(0, 10),
+  })).filter((r: Recipe) => r.name && r.steps.length);
+}
+export async function recipesFromPantry(ctx: JobContext, o: { pantry: string[]; diet: string; region: string; babyMonths?: number | null; allergies?: string[]; ask?: string }): Promise<Recipe[]> {
+  const system = `You suggest simple Indian home recipes that use what is already at home. Diet: ${o.diet}${o.diet === "jain" ? " (no onion, garlic, potato or other root vegetables)" : ""}. Cooking style: ${o.region} Indian.
+${o.babyMonths != null ? `There is a baby of ${o.babyMonths} months; include one baby-friendly option (soft, no added salt or sugar under 12 months, no honey under 12 months).` : ""}${o.allergies?.length ? ` Avoid: ${o.allergies.join(", ")}.` : ""}
+Prefer recipes needing at most 2 missing items. Return JSON: {"recipes": [{"name": "...", "forWho": "family|baby|both", "minutes": 30, "uses": ["..."], "missing": ["..."], "steps": ["short step", "..."]}]} with 3 to 5 recipes.`;
+  return jsonJob(ctx, "recipes", system, `At home: ${o.pantry.join(", ") || "basic staples only"}.${o.ask ? ` Request: ${o.ask}` : ""}`, validateRecipes, 2500);
+}
+
+// ── Weekly reflection ──────────────────────────────────────────────────────────
+
+export async function weeklyReflection(ctx: JobContext, o: { name: string; done: string[]; open: string[]; habits: string[]; journal: string[]; meTimeHours: number }): Promise<string> {
+  const system = `You write a short, warm weekly reflection for a busy working parent. Plain language, no therapy-speak, no diagnosis.
+Structure: 2 lines on what went well (name real items), 1-2 lines on what was hard, 3 small suggestions for next week (one must protect rest or me-time). Under 150 words.`;
+  const prompt = `Name: ${o.name || "the user"}\nDone this week: ${o.done.join("; ") || "nothing logged"}\nStill open: ${o.open.join("; ") || "none"}\nHabits: ${o.habits.join("; ") || "none"}\nMe-time this week: about ${o.meTimeHours} hours\nJournal lines: ${o.journal.join(" | ").slice(0, 2000) || "none"}`;
+  const turn = await ctx.provider.generate({ system, messages: [{ role: "user", text: prompt }], maxTokens: 700 }, { model: ctx.model });
+  ctx.onUsage?.("reflection", turn.usage.inputTokens, turn.usage.outputTokens);
+  return turn.text.trim();
+}
+
+// ── Drafts in the user's own voice ────────────────────────────────────────────
+
+export async function draftInMyVoice(ctx: JobContext, o: { request: string; sample?: string; name?: string; channel: "whatsapp" | "email" | "sms" }): Promise<{ subject?: string; text: string }> {
+  const system = `You draft a ${o.channel === "email" ? "short email" : "short message"} that the user will review and send as themselves${o.name ? ` (${o.name})` : ""}.
+${o.sample ? `Match the tone, length, greetings and sign-off of these real messages by the user:\n---\n${o.sample.slice(0, 2500)}\n---` : "Keep it warm, clear and brief, in Indian English."}
+Never invent facts, dates or amounts that are not in the request. Return JSON: {"subject": "only for email", "text": "..."}`;
+  return jsonJob(ctx, "draft", system, o.request, (v) => {
+    const t = asString((v as any)?.text).trim();
+    if (!t) throw new Error("empty draft");
+    return { subject: (v as any)?.subject ? asString((v as any).subject) : undefined, text: t };
+  }, 900);
 }

@@ -6,11 +6,16 @@
 import { Platform } from "react-native";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { useCallback, useRef, useState } from "react";
-import type { Lang } from "@veda/core";
+import type { Lang, VoiceEngine } from "@veda/core";
 
-export type VoiceState = "idle" | "listening" | "unsupported" | "denied" | "error";
+export type VoiceState = "idle" | "listening" | "transcribing" | "unsupported" | "denied" | "error";
 
-export function voiceAvailableHere(): boolean {
+/** Phones always use on-device recognition; the engine setting only matters on web. */
+export function setWebVoiceEngine(_e: VoiceEngine) { /* no-op on phones */ }
+export function webVoiceEngine(): VoiceEngine { return "chrome"; }
+export function voicePrivacyNote(_e?: VoiceEngine): string { return "Voice is turned into text on this phone. Audio isn't sent anywhere."; }
+
+export function voiceAvailableHere(_e?: VoiceEngine): boolean {
   if (Platform.OS === "web") return false;
   try { return ExpoSpeechRecognitionModule.supportsOnDeviceRecognition(); } catch { return false; }
 }
@@ -19,6 +24,7 @@ export interface UseVoiceOpts {
   lang: Lang;
   continuous?: boolean;       // meetings: keep going until stopped
   persistAudio?: boolean;     // meetings: also keep the audio file on the device
+  transcribe?: unknown;       // web only
 }
 
 /** Hook wrapping on-device recognition. `text` is the full transcript so far. */

@@ -3,11 +3,12 @@ import type { ModuleId, ProviderId } from "./types.ts";
 
 export type Collection =
   | "memory" | "tasks" | "events" | "notes" | "meetings" | "babies" | "baby_logs" | "baby_routine"
-  | "vaccines" | "meals" | "pantry" | "grocery_lists" | "spends" | "applications" | "chat" | "usage";
+  | "vaccines" | "meals" | "pantry" | "grocery_lists" | "spends" | "applications" | "chat" | "usage"
+  | "bills" | "helpers" | "people" | "family_events" | "meds" | "habits" | "goals" | "waiting";
 
 export type Diet = "veg" | "egg" | "nonveg" | "jain";
 export type Region = "north" | "south" | "east" | "west";
-export type Lang = "en-IN" | "hi-IN" | "ta-IN" | "te-IN";
+export type Lang = "en-IN" | "hi-IN" | "ta-IN" | "te-IN" | "kn-IN";
 
 export interface Household {
   adults: number;
@@ -21,8 +22,14 @@ export interface Budgets {
   weeklyVegInr: number;
 }
 
+/** Time the planner must leave free. days: 0 = Sunday … 6 = Saturday. */
+export interface FocusBlock { id: string; label: string; start: string; end: string; days: number[]; kind: "focus" | "me_time" }
+
 export interface Profile {
   name: string;
+  focusBlocks?: FocusBlock[];
+  /** A few messages the user wrote, so drafts sound like them. */
+  writingSample?: string;
   wakeTime: string; // "06:30"
   sleepTime: string;
   workStart: string;
@@ -41,7 +48,15 @@ export interface CheckinPrefs {
   monthlyListDay: number; // 1
 }
 
+/** How speech becomes text on the web. Phones always use on-device recognition.
+ *  "chrome" = browser recognition (audio goes to Google); "provider" = record, then
+ *  transcribe with the user's OpenAI or Gemini key; "off" = type only. */
+export type VoiceEngine = "chrome" | "provider" | "off";
+
 export interface AppSettings {
+  voiceEngine?: VoiceEngine;
+  /** Read replies aloud in conversation mode. */
+  speakReplies?: boolean;
   provider: ProviderId;
   model: string;
   fastModel: string;
@@ -63,11 +78,12 @@ export interface Task {
 export interface CalEvent {
   id: string; title: string; start: string; end?: string | null; category: string;
   remindMin: number; repeat: "none" | "daily" | "weekly" | "monthly";
+  note?: string | null; // why the planner put it there
   planDate?: string | null; // set when created by the daily planner, so re-planning replaces instead of duplicating
   created: string;
 }
 
-export interface Note { id: string; topic: string; body: string; created: string }
+export interface Note { id: string; topic: string; body: string; created: string; source?: "voice" | "typed" }
 
 export interface ActionItem { task: string; owner: string; due?: string | null }
 export interface Minutes {
@@ -122,7 +138,52 @@ export const DEFAULT_SETTINGS: AppSettings = {
   provider: "anthropic",
   model: "claude-sonnet-5-5",
   fastModel: "claude-haiku-5-5",
-  modules: ["core", "tasks", "meetings", "baby", "groceries"],
+  modules: ["core", "tasks", "meetings", "baby", "groceries", "home", "family", "growth"],
+  voiceEngine: "chrome",
+  speakReplies: true,
   checkins: { morning: "07:30", midday: "13:00", evening: "20:30", fridayList: "08:00", monthlyListDay: 1 },
   onboarded: false,
 };
+
+// ── home ─────────────────────────────────────────────────────────────────────
+
+export type BillCategory = "electricity" | "water" | "gas" | "rent" | "maintenance" | "school" | "insurance" | "mobile" | "internet" | "dth" | "emi" | "subscription" | "other";
+export interface Bill {
+  id: string; name: string; category: BillCategory; amountInr?: number | null;
+  nextDue: string; // YYYY-MM-DD
+  repeat: "monthly" | "bimonthly" | "quarterly" | "yearly" | "once";
+  remindDaysBefore: number; autopay: boolean; active: boolean; notes?: string;
+  payments: { date: string; amountInr?: number | null; forDue: string }[];
+}
+
+export type AttendanceStatus = "present" | "absent" | "half" | "leave";
+export interface Helper {
+  id: string; name: string; role: "maid" | "cook" | "driver" | "nanny" | "gardener" | "other"; phone?: string;
+  salaryInr: number; payDay: number; paidLeavesPerMonth: number; active: boolean;
+  attendance: { date: string; status: AttendanceStatus }[];
+  advances: { date: string; amountInr: number; note?: string }[];
+  payments: { month: string; amountInr: number; date: string }[];
+}
+
+/** Medicine reminders for family members, entered by the family. VEDA never suggests doses. */
+export interface MedReminder {
+  id: string; person: string; medicine: string; times: string[]; days: number[]; // days empty = every day
+  notes?: string; active: boolean; log: { date: string; time: string }[];
+}
+
+// ── family ───────────────────────────────────────────────────────────────────
+
+export interface Person { id: string; name: string; relation: string; birthday?: string | null; anniversary?: string | null; phone?: string; notes?: string }
+export interface FamilyEvent {
+  id: string; title: string; date: string; kind: "festival" | "school" | "family" | "other";
+  prepDays: number; prep: string[]; notes?: string; approximate?: boolean; builtIn?: boolean; hidden?: boolean;
+}
+
+// ── growth ───────────────────────────────────────────────────────────────────
+
+export interface Habit { id: string; title: string; why?: string; kind: "build" | "me_time"; timesPerWeek: number; remindAt?: string | null; log: string[]; active: boolean; created: string }
+export interface Goal { id: string; title: string; why?: string; targetDate?: string | null; steps: { title: string; taskId?: string | null; done: boolean }[]; status: "active" | "done" | "paused"; created: string }
+
+// ── work follow-ups ──────────────────────────────────────────────────────────
+
+export interface WaitingItem { id: string; person: string; item: string; contact?: string; due?: string | null; source?: string; status: "waiting" | "done"; created: string; lastNudged?: string | null }

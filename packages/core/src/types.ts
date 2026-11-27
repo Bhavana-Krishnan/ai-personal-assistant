@@ -2,7 +2,7 @@
 
 export type ProviderId = "anthropic" | "openai" | "gemini";
 
-export type ModuleId = "core" | "tasks" | "meetings" | "baby" | "groceries" | "career";
+export type ModuleId = "core" | "tasks" | "meetings" | "baby" | "groceries" | "home" | "family" | "growth" | "career";
 
 /** Provider-neutral chat message. Tool calls and results are kept explicit so
  *  every adapter can translate them to its own wire format. */

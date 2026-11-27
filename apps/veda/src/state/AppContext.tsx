@@ -7,6 +7,7 @@ import { openStore, type AppStore } from "../services/openStore";
 import { Text, View } from "react-native";
 import { loadKey, saveKey, deleteAllKeys } from "../services/keys";
 import { reschedule } from "../services/notify";
+import { setWebVoiceEngine } from "../services/voice";
 
 interface Ctx {
   ready: boolean;
@@ -26,6 +27,13 @@ interface Ctx {
   chat(text: string): Promise<{ reply: string; drafts: ToolDraft[] }>;
   chatHistory: ChatMessage[];
   clearChat(): void;
+  /** Label of the last undoable change VEDA made, shown in the undo bar. */
+  undoLabel: string | null;
+  noteUndoable(): void;
+  undo(): Promise<void>;
+  dismissUndo(): void;
+  /** Settings for the web "transcribe with my AI key" voice engine. */
+  voiceTranscribe(): Promise<{ provider: ProviderId; apiKey: string } | undefined>;
   wipeEverything(): Promise<void>;
 }
 
@@ -62,6 +70,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [version, setVersion] = useState(0);
   const history = useRef<ChatMessage[]>([]);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const [undoLabel, setUndoLabel] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -70,6 +79,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const prof = await v.profile();
       v.clock = systemClock(prof.timezone || "Asia/Kolkata");
       const set = await v.settings();
+      setWebVoiceEngine(set.voiceEngine ?? "chrome");
+      if (set.modules.includes("family")) await v.life.seedFestivals().catch(() => {});
       setStore(s); setVeda(v); setSettings(set); setProfile(prof);
       setHasKey(!!(await loadKey(set.provider)));
     })().catch((e) => { console.error("VEDA failed to start", e); setBootError(e?.message ?? String(e)); });
@@ -81,8 +92,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!veda || !settings?.onboarded) return;
     const t = setTimeout(async () => {
-      const [tasks, vaccines] = await Promise.all([veda.tasks(), veda.vaccines()]);
-      await reschedule(planNotifications({ prefs: settings.checkins, today: veda.today(), tasks, modules: settings.modules, vaccines, userName: profile?.name }));
+      const [tasks, vaccines, bills, helpers, meds, habits, familyDates] = await Promise.all([
+        veda.tasks(), veda.vaccines(), veda.life.bills(), veda.life.helpers(), veda.life.meds(), veda.life.habits(), veda.life.upcoming(60),
+      ]);
+      await reschedule(planNotifications({ prefs: settings.checkins, today: veda.today(), tasks, modules: settings.modules, vaccines, userName: profile?.name, bills, helpers, meds, habits, familyDates }));
     }, 800);
     return () => clearTimeout(t);
   }, [veda, settings, profile?.name, version]);
@@ -96,8 +109,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     const logUsage = (feature: string, i: number, o: number, model: string) => veda.logUsage(feature, settings.provider, model, i, o).catch(() => {});
     return {
-      ready: true, veda, store, settings, profile, hasKey, version, refresh, chatHistory,
-      async updateSettings(patch) { const s = await veda.saveSettings(patch); setSettings(s); if (patch.provider) setHasKey(!!(await loadKey(s.provider))); refresh(); },
+      ready: true, veda, store, settings, profile, hasKey, version, refresh, chatHistory, undoLabel,
+      noteUndoable() { const c = veda.lastChange(); setUndoLabel(c ? c.label : null); },
+      async undo() { await veda.undo(); setUndoLabel(null); refresh(); },
+      dismissUndo() { setUndoLabel(null); },
+      async voiceTranscribe() {
+        // Prefer a key that can do audio: the current provider if it's OpenAI/Gemini, else any saved one.
+        const order: ProviderId[] = [settings.provider, "openai", "gemini"].filter((p, i, a) => p !== "anthropic" && a.indexOf(p) === i) as ProviderId[];
+        for (const p of order) { const k = await loadKey(p); if (k) return { provider: p, apiKey: k }; }
+        return undefined;
+      },
+      async updateSettings(patch) {
+        const s = await veda.saveSettings(patch); setSettings(s);
+        if (patch.voiceEngine) setWebVoiceEngine(patch.voiceEngine);
+        if (patch.modules?.includes("family")) await veda.life.seedFestivals().catch(() => {});
+        if (patch.provider) setHasKey(!!(await loadKey(s.provider))); refresh();
+      },
       async updateProfile(patch) { const p = await veda.saveProfile(patch); if (patch.timezone) veda.clock = systemClock(patch.timezone); setProfile(p); refresh(); },
       async setKey(p, key) { await saveKey(p, key.trim()); if (p === settings.provider) setHasKey(!!key.trim()); },
       provider,
@@ -114,7 +141,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         logUsage("chat", r.usage.inputTokens, r.usage.outputTokens, settings.model);
         await veda.store.put("chat", { id: `c${Date.now()}u`, role: "user", content: text, created: veda.now() });
         await veda.store.put("chat", { id: `c${Date.now()}a`, role: "assistant", content: r.reply, created: veda.now() });
-        if (r.toolsUsed.length) refresh();
+        if (r.toolsUsed.length) { refresh(); const c = veda.lastChange(); setUndoLabel(c ? c.label : null); }
         return { reply: r.reply, drafts: r.drafts };
       },
       clearChat() { history.current = []; setChatHistory([]); },
@@ -124,7 +151,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSettings(await veda.settings()); setProfile(await veda.profile()); setHasKey(false); refresh();
       },
     };
-  }, [veda, store, settings, profile, hasKey, version, refresh, chatHistory]);
+  }, [veda, store, settings, profile, hasKey, version, refresh, chatHistory, undoLabel]);
 
   if (bootError) {
     return (

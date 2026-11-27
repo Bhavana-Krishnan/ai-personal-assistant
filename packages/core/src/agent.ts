@@ -6,7 +6,7 @@ import { runTool, toolSpecs, toolsFor, type ToolDraft, type ToolEnv } from "./to
 import { babySafetyNotice } from "./planners/baby.ts";
 import { localParts } from "./time.ts";
 
-const LANG_NAMES: Record<string, string> = { "en-IN": "English", "hi-IN": "Hindi", "ta-IN": "Tamil", "te-IN": "Telugu" };
+const LANG_NAMES: Record<string, string> = { "en-IN": "English", "hi-IN": "Hindi", "ta-IN": "Tamil", "te-IN": "Telugu", "kn-IN": "Kannada" };
 
 export function buildSystemPrompt(o: { profile: Profile; modules: ModuleId[]; memory: MemoryItem[]; now: string; weekday: string }): string {
   const p = o.profile;
@@ -29,6 +29,9 @@ export function buildSystemPrompt(o: { profile: Profile; modules: ModuleId[]; me
   if (o.modules.includes("baby")) {
     lines.push("- Baby: you track routines and logs. Never give medicine doses, diagnoses or medical advice. For any symptom say to call the paediatrician, and 112 in an emergency.");
   }
+  if (o.modules.includes("home")) lines.push("- Medicine reminders: only record medicines and times the user states. Never suggest a medicine, dose or change.");
+  if (p.focusBlocks?.length) lines.push(`- Protected time (never schedule over it): ${p.focusBlocks.map((b) => `${b.label} ${b.start}-${b.end}`).join("; ")}.`);
+  if (p.writingSample) lines.push(`- When drafting messages the user will send, match their style in these samples:\n"""${p.writingSample.slice(0, 1500)}"""`);
   if (o.memory.length) {
     lines.push("", "What the user has told you before:", ...o.memory.slice(-30).map((m) => `- ${m.text} [id ${m.id}]`));
   }
@@ -75,6 +78,9 @@ export async function runAgent(userText: string, history: ChatMessage[], o: Agen
   const specs = toolSpecs(tools);
   const env: ToolEnv = { veda: o.veda, drafts: [] };
   const msgs: ChatMessage[] = [...trimHistory(history, o.historyTurns ?? 20), { role: "user", text: userText }];
+  o.veda.store.begin(`Chat: ${userText.slice(0, 40)}`, o.veda.now());
+  try { return await loop(); } finally { o.veda.store.end(); }
+  async function loop(): Promise<AgentResult> {
   const usage = { inputTokens: 0, outputTokens: 0 };
   const toolsUsed: string[] = [];
 
@@ -99,4 +105,5 @@ export async function runAgent(userText: string, history: ChatMessage[], o: Agen
     msgs.push({ role: "tool", results });
   }
   return { reply: "I needed more steps than allowed for that. Could you split it into smaller requests?", history: msgs, drafts: env.drafts, toolsUsed, usage };
+  }
 }

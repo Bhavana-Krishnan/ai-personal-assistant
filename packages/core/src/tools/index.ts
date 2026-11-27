@@ -6,6 +6,7 @@ import type { GroceryCategory } from "../model.ts";
 import { babySafetyNotice, foodIdeas, nextStep, summariseDay } from "../planners/baby.ts";
 import { ageInMonths, nextFriday, localParts } from "../time.ts";
 import { listText, minutesText, quickCommerceText } from "../share.ts";
+import { LIFE_TOOLS } from "./life.ts";
 
 export interface ToolDraft { kind: "share"; channel: "whatsapp" | "email" | "sms" | "any"; to: string[]; subject?: string; text: string }
 
@@ -135,7 +136,7 @@ export const TOOLS: ToolDef[] = [
 
 export function toolsFor(modules: ModuleId[]): ToolDef[] {
   const on = new Set<ModuleId>(["core", ...modules]);
-  return TOOLS.filter((t) => (Array.isArray(t.module) ? t.module : [t.module]).some((m) => on.has(m)));
+  return [...TOOLS, ...LIFE_TOOLS].filter((t) => (Array.isArray(t.module) ? t.module : [t.module]).some((m) => on.has(m)));
 }
 
 export function toolSpecs(tools: ToolDef[]): ToolSpec[] {
