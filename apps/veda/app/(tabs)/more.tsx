@@ -22,7 +22,8 @@ export default function More() {
     { icon: "leaf-outline", title: "For you", sub: "Habits, me-time, goals, journal", href: "/growth", show: app.settings.modules.includes("growth") },
     { icon: "school-outline", title: "Job search", sub: "Applications and follow-ups", href: "/career", show: app.settings.modules.includes("career") },
     { icon: "bulb-outline", title: "What VEDA knows", sub: "Everything remembered about you", href: "/memory" },
-    { icon: "settings-outline", title: "Settings", sub: "AI provider, modules, reminders, privacy", href: "/settings" },
+    { icon: "qr-code-outline", title: "Move to another device", sub: "Phone ↔ laptop by QR, or an encrypted backup file", href: "/move" },
+    { icon: "settings-outline", title: "Settings", sub: "AI provider, modules, reminders, app lock, privacy", href: "/settings" },
   ];
   return (
     <Screen>

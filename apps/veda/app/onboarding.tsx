@@ -83,6 +83,7 @@ export default function Onboarding() {
           <T>VEDA listens to what's on your mind, plans your day around work, baby and home, writes your meeting minutes, and keeps the groceries inside budget.</T>
           <Banner text="Everything stays on this device. The only thing that leaves it is text sent to the AI provider you choose, using your own key." />
           <Button kind="accent" label="Get started" onPress={next} />
+          <Button kind="quiet" icon="qr-code-outline" label="Already use VEDA on another device? Move your data here" onPress={() => router.push("/move")} />
         </View>
       )}
 

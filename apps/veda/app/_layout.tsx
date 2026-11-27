@@ -7,6 +7,7 @@ import { AppProvider, useApp } from "../src/state/AppContext";
 import { onNotificationRoute } from "../src/services/notify";
 import { useTheme } from "../src/ui/theme";
 import { setupInstallableApp } from "../src/services/installApp";
+import { LockGate } from "../src/ui/LockGate";
 
 setupInstallableApp();
 
@@ -19,7 +20,7 @@ function Gate() {
 
   useEffect(() => {
     if (!nav?.key) return; // navigation isn't mounted yet
-    const inOnboarding = segments[0] === "onboarding";
+    const inOnboarding = segments[0] === "onboarding" || segments[0] === "move";
     if (!settings.onboarded && !inOnboarding) router.replace("/onboarding");
   }, [nav?.key, settings.onboarded, segments, router]);
 
@@ -37,6 +38,7 @@ function Gate() {
         <Stack.Screen name="capture" options={{ presentation: "modal" }} />
         <Stack.Screen name="checkin" options={{ presentation: "modal" }} />
       </Stack>
+      <LockGate />
     </>
   );
 }

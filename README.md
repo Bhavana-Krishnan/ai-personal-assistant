@@ -3,7 +3,7 @@
 VEDA plans your day around work, baby and home. Speak what's on your mind and it becomes tasks, reminders and shopping items. Record a meeting and get minutes to share on WhatsApp or email. It keeps the monthly groceries and the Friday vegetable run inside a budget you set in rupees.
 
 - **Android app, desktop app and website from one codebase** (Expo + installable web app). See [docs/RELEASE.md](docs/RELEASE.md)
-- **Private by default:** all data on the device, keys in the phone's keychain, no VEDA server or account
+- **Private by default:** all data on the device, keys in the phone's keychain, no VEDA server, no account or login. Move data between devices by QR, or with an encrypted backup file
 - **Bring your own key:** Claude (Anthropic), OpenAI or Google Gemini
 - **India first:** ₹ budgets, IST, Indian staples and seasonal vegetables, festivals, household help, English, Hindi, Kannada, Tamil and Telugu
 
@@ -37,7 +37,7 @@ On first launch VEDA asks for your AI key, tests it live, and walks you through 
 
 ```bash
 cd packages/core
-npm test          # 32 tests, no API key needed (uses Node's built-in TypeScript support)
+npm test          # 39 tests, no API key needed (uses Node's built-in TypeScript support)
 npx tsc --noEmit -p .
 ```
 
@@ -62,7 +62,9 @@ npx tsc --noEmit -p .
 | For you: habits with streaks, me-time, goals split into tasks, journal by voice, weekly reflection | Built |
 | Undo for every batch of changes VEDA makes; "why" shown on planned slots | Built |
 | Android build profiles (APK for testing, AAB for Play Store), installable desktop app with offline support, website on GitHub Pages, privacy policy | Built |
-| In-browser private Whisper, receipt scan, phone calendar sync, app lock, widgets, iPhone release | Planned |
+| Move between phone and laptop by QR codes (encrypted, no internet); encrypted backup file to save and restore anywhere | Built |
+| App lock: fingerprint, face or phone PIN on phones; a VEDA PIN on the web | Built |
+| In-browser private Whisper, receipt scan, phone calendar sync, widgets, iPhone release | Planned |
 
 ## Privacy
 

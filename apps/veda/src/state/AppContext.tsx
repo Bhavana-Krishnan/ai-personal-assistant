@@ -19,6 +19,8 @@ interface Ctx {
   /** Bumped after any data change so screens can reload. */
   version: number;
   refresh(): void;
+  /** Re-read settings and profile from storage (after restoring a backup). */
+  reload(): Promise<void>;
   updateSettings(patch: Partial<AppSettings>): Promise<void>;
   updateProfile(patch: Partial<Profile>): Promise<void>;
   setKey(p: ProviderId, key: string): Promise<void>;
@@ -110,6 +112,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const logUsage = (feature: string, i: number, o: number, model: string) => veda.logUsage(feature, settings.provider, model, i, o).catch(() => {});
     return {
       ready: true, veda, store, settings, profile, hasKey, version, refresh, chatHistory, undoLabel,
+      async reload() {
+        const [s, p] = await Promise.all([veda.settings(), veda.profile()]);
+        setWebVoiceEngine(s.voiceEngine ?? "chrome");
+        veda.clock = systemClock(p.timezone || "Asia/Kolkata");
+        setSettings(s); setProfile(p); setHasKey(!!(await loadKey(s.provider))); refresh();
+      },
       noteUndoable() { const c = veda.lastChange(); setUndoLabel(c ? c.label : null); },
       async undo() { await veda.undo(); setUndoLabel(null); refresh(); },
       dismissUndo() { setUndoLabel(null); },

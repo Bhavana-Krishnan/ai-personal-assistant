@@ -7,6 +7,7 @@ import { keyStorageIsSecure, loadKey } from "../src/services/keys";
 import { ensurePermission } from "../src/services/notify";
 import { shareAny } from "../src/services/share";
 import { isInstalled, onInstallAvailable, promptInstall } from "../src/services/installApp";
+import { AppLockSettings } from "../src/ui/LockGate";
 import { Banner, Button, Chip, Field, IconButton, Muted, Screen, Section, Sheet, T } from "../src/ui/kit";
 import { space } from "../src/ui/theme";
 
@@ -167,10 +168,13 @@ export default function Settings() {
         <Muted v="tiny" style={{ marginTop: space.xs }}>Check your provider's pricing page to turn tokens into rupees.</Muted>
       </Section>
 
+      <AppLockSettings />
+
       <Section title="Your data">
         <Muted style={{ marginBottom: space.m }}>All data lives on this device. Only the text needed for a request goes to {PROVIDERS[app.settings.provider].label}, and VEDA asks it not to store the request where the provider allows this.</Muted>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s }}>
-          <Button kind="quiet" icon="download-outline" label="Export my data" onPress={async () => shareAny(JSON.stringify(await app.store.exportAll(), null, 2), "VEDA export")} />
+          <Button kind="quiet" icon="qr-code-outline" label="Move or back up" onPress={() => router.push("/move")} />
+          <Button kind="quiet" icon="download-outline" label="Export as readable file" onPress={async () => shareAny(JSON.stringify(await app.store.exportAll(), null, 2), "VEDA export")} />
           {!confirmWipe ? <Button kind="quiet" icon="trash-outline" label="Delete everything" onPress={() => setConfirmWipe(true)} /> :
             <Button kind="danger" label="Yes, delete all data and keys" onPress={async () => { await app.wipeEverything(); router.replace("/onboarding"); }} />}
         </View>

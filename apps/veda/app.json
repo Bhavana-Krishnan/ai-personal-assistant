@@ -22,7 +22,8 @@
         "RECORD_AUDIO",
         "POST_NOTIFICATIONS",
         "SCHEDULE_EXACT_ALARM",
-        "VIBRATE"
+        "VIBRATE",
+        "CAMERA"
       ],
       "versionCode": 1,
       "adaptiveIcon": {
@@ -72,6 +73,19 @@
             "com.google.android.as",
             "com.google.android.tts"
           ]
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "VEDA uses the camera only to scan QR codes when you move your data between devices.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "VEDA uses Face ID to keep your assistant locked."
         }
       ]
     ],
