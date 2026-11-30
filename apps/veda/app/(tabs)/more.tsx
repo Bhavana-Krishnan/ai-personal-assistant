@@ -23,8 +23,7 @@ export default function More() {
     { icon: "school-outline", title: "Job search", sub: "Applications and follow-ups", href: "/career", show: app.settings.modules.includes("career") },
     { icon: "bulb-outline", title: "What VEDA knows", sub: "Everything remembered about you", href: "/memory" },
     { icon: "qr-code-outline", title: "Move to another device", sub: "Phone ↔ laptop by QR, or an encrypted backup file", href: "/move" },
-    { icon: "lock-closed-outline", title: "App lock", sub: "Fingerprint, face or PIN to open VEDA", href: "/settings" },
-    { icon: "settings-outline", title: "Settings", sub: "AI provider, voice, modules, reminders, privacy", href: "/settings" },
+    { icon: "settings-outline", title: "Settings", sub: "AI provider, voice, modules, reminders, app lock, privacy", href: "/settings" },
   ];
   return (
     <Screen>

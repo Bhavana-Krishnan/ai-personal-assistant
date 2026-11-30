@@ -71,8 +71,6 @@ export default function Settings() {
         </Section>
       ) : null}
 
-      <AppLockSettings />
-
       <Section title="AI provider">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s, marginBottom: space.m }}>
           {(Object.keys(PROVIDERS) as ProviderId[]).map((id) => <Chip key={id} label={PROVIDERS[id].label} on={provider === id} onPress={() => setProvider(id)} />)}
@@ -181,6 +179,8 @@ export default function Settings() {
         </Sheet>
         <Muted v="tiny" style={{ marginTop: space.xs }}>Check your provider's pricing page to turn tokens into rupees.</Muted>
       </Section>
+
+      <AppLockSettings />
 
       <Section title="Your data">
         <Muted style={{ marginBottom: space.m }}>All data lives on this device. Only the text needed for a request goes to {PROVIDERS[app.settings.provider].label}, and VEDA asks it not to store the request where the provider allows this.</Muted>
