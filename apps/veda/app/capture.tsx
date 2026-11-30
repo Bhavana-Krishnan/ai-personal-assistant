@@ -21,7 +21,7 @@ export default function Capture() {
   const [mode, setMode] = useState<Mode>(params.mode === "standup" ? "standup" : "capture");
   const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
   useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
-  const voice = useVoice({ lang: app.profile.language, transcribe: tx });
+  const voice = useVoice({ lang: app.profile.language, continuous: true, transcribe: tx });
   const [spoken, setSpoken] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,7 +116,7 @@ export default function Capture() {
             style={({ pressed }) => ({ width: 112, height: 112, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: listening ? palette.chilli : pressed ? palette.haldiDeep : palette.haldi })}>
             <Ionicons name={listening ? "stop" : "mic"} size={44} color={listening ? "#fff" : palette.ink} />
           </Pressable>
-          <Muted style={{ marginTop: space.s, textAlign: "center", alignSelf: "stretch" }}>{voice.state === "transcribing" ? "Turning your recording into text…" : listening ? "Listening. Tap to stop." : "Tap to speak"}</Muted>
+          <Muted style={{ marginTop: space.s, textAlign: "center", alignSelf: "stretch" }}>{voice.state === "transcribing" ? "Turning your recording into text…" : listening ? "Listening. Take your time; tap again when you're done." : "Tap to speak"}</Muted>
           {Platform.OS === "web" ? <Muted v="tiny" style={{ marginTop: space.xs, textAlign: "center", maxWidth: 420 }}>{voicePrivacyNote()}</Muted> : null}
         </View>
       ) : (

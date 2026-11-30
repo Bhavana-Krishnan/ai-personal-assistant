@@ -28,7 +28,7 @@ export default function Growth() {
   const [err, setErr] = useState<string | null>(null);
   const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
   useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
-  const voice = useVoice({ lang: app.profile.language, transcribe: tx });
+  const voice = useVoice({ lang: app.profile.language, continuous: true, transcribe: tx });
   useEffect(() => { if (voice.text) setEntry(voice.text); }, [voice.text]);
 
   if (!data) return <Screen><View /></Screen>;

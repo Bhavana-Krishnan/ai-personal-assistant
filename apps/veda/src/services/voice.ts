@@ -33,11 +33,14 @@ export interface UseVoiceOpts {
   lang: Lang;
   continuous?: boolean;       // meetings: keep going until stopped
   persistAudio?: boolean;     // meetings: also keep the audio file on the device
+  /** Talk mode: how long a pause ends your turn. Ignored when continuous. */
+  pauseMs?: number;
   transcribe?: unknown;       // web only
 }
 
 /** Hook wrapping on-device recognition. `text` is the full transcript so far. */
-export function useVoice({ lang, continuous = false, persistAudio = false }: UseVoiceOpts) {
+export function useVoice({ lang, continuous = false, persistAudio = false, pauseMs = 2500 }: UseVoiceOpts) {
+  const wantOn = useRef(false);
   const [state, setState] = useState<VoiceState>("idle");
   const [text, setText] = useState("");
   const [partial, setPartial] = useState("");
@@ -57,7 +60,16 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
     if (e.isFinal) { finals.current.push(t); setText(finals.current.join(" ").trim()); setPartial(""); partialRef.current = ""; }
     else { setPartial(t); partialRef.current = t; }
   });
-  useSpeechRecognitionEvent("end", () => setState((s) => (s === "listening" ? "idle" : s)));
+  // Phones end a session at the first pause. In continuous mode keep listening
+  // (start a new session, keeping the words so far) until the user taps Stop.
+  useSpeechRecognitionEvent("end", () => {
+    if (partialRef.current.trim()) { finals.current.push(partialRef.current.trim()); partialRef.current = ""; setText(finals.current.join(" ").trim()); setPartial(""); }
+    if (wantOn.current && continuous && startOpts.current) {
+      try { ExpoSpeechRecognitionModule.start(startOpts.current); return; } catch { /* fall through */ }
+    }
+    wantOn.current = false;
+    setState((s) => (s === "listening" ? "idle" : s));
+  });
   useSpeechRecognitionEvent("audioend", (e: any) => { if (e?.uri) setAudioUri(e.uri); });
   useSpeechRecognitionEvent("error", (e: any) => {
     if (e?.error === "no-speech") { setState("idle"); return; }
@@ -89,13 +101,23 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
       continuous,
       requiresOnDeviceRecognition: !allowOnline,
       addsPunctuation: true,
+      // Android: wait longer before deciding you've finished a sentence.
+      androidIntentOptions: {
+        EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: continuous ? 6000 : pauseMs,
+        EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: continuous ? 6000 : pauseMs,
+        EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS: 2000,
+      },
+      // iOS: keep the session open across pauses.
+      iosTaskHint: continuous ? "dictation" : "unspecified",
       ...(persistAudio ? { recordingOptions: { persist: true } } : {}),
     };
+    wantOn.current = true;
     ExpoSpeechRecognitionModule.start(startOpts.current);
     setState("listening");
   }, [lang, continuous, persistAudio]);
 
   const stop = useCallback(async () => {
+    wantOn.current = false;
     try { ExpoSpeechRecognitionModule.stop(); } catch { /* already stopped */ }
     await new Promise((r) => setTimeout(r, 800)); // let the last result arrive
     setState("idle");

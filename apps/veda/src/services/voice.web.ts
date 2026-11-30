@@ -40,6 +40,7 @@ export interface UseVoiceOpts {
   persistAudio?: boolean;
   /** Needed for the "provider" engine. */
   transcribe?: { provider: "openai" | "gemini" | "anthropic"; apiKey: string; model?: string };
+  pauseMs?: number;
 }
 
 export function useVoice({ lang, continuous = false, transcribe }: UseVoiceOpts) {

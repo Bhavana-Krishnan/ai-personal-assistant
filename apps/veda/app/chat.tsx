@@ -28,7 +28,7 @@ export default function Chat() {
   const [speaking, setSpeaking] = useState(false);
   const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
   useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
-  const voice = useVoice({ lang: app.profile.language, transcribe: tx });
+  const voice = useVoice({ lang: app.profile.language, pauseMs: 2500, transcribe: tx });
   const talkRef = useRef(false);
   talkRef.current = talk;
   const canTalk = voiceAvailableHere();
