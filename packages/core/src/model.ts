@@ -57,6 +57,8 @@ export interface AppSettings {
   voiceEngine?: VoiceEngine;
   /** Read replies aloud in conversation mode. */
   speakReplies?: boolean;
+  /** Phones: allow the phone's online speech service when the offline speech pack isn't available. */
+  phoneOnlineVoice?: boolean;
   /** App lock: fingerprint/face/device PIN on phones, a VEDA PIN on the web. */
   lock?: { enabled: boolean; afterMin: number; pinHash?: string; pinSalt?: string };
   provider: ProviderId;

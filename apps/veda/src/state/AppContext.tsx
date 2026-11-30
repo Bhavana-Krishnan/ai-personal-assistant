@@ -7,7 +7,7 @@ import { openStore, type AppStore } from "../services/openStore";
 import { Text, View } from "react-native";
 import { loadKey, saveKey, deleteAllKeys } from "../services/keys";
 import { reschedule } from "../services/notify";
-import { setWebVoiceEngine } from "../services/voice";
+import { setPhoneOnlineVoice, setWebVoiceEngine } from "../services/voice";
 
 interface Ctx {
   ready: boolean;
@@ -82,6 +82,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       v.clock = systemClock(prof.timezone || "Asia/Kolkata");
       const set = await v.settings();
       setWebVoiceEngine(set.voiceEngine ?? "chrome");
+      setPhoneOnlineVoice(!!set.phoneOnlineVoice);
       if (set.modules.includes("family")) await v.life.seedFestivals().catch(() => {});
       setStore(s); setVeda(v); setSettings(set); setProfile(prof);
       setHasKey(!!(await loadKey(set.provider)));
@@ -130,6 +131,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       async updateSettings(patch) {
         const s = await veda.saveSettings(patch); setSettings(s);
         if (patch.voiceEngine) setWebVoiceEngine(patch.voiceEngine);
+        if (patch.phoneOnlineVoice !== undefined) setPhoneOnlineVoice(patch.phoneOnlineVoice);
         if (patch.modules?.includes("family")) await veda.life.seedFestivals().catch(() => {});
         if (patch.provider) setHasKey(!!(await loadKey(s.provider))); refresh();
       },

@@ -9,7 +9,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang, VoiceEngine } from "@veda/core";
 import { transcribeWithProvider } from "./transcribe";
 
-export type VoiceState = "idle" | "listening" | "transcribing" | "unsupported" | "denied" | "error";
+export type VoiceState = "idle" | "listening" | "transcribing" | "unsupported" | "denied" | "error" | "needs_download";
+
+export function setPhoneOnlineVoice(_on: boolean) { /* phones only */ }
 
 const SR: any = typeof window !== "undefined" ? (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition : undefined;
 const canRecord = () => typeof window !== "undefined" && !!navigator?.mediaDevices?.getUserMedia && typeof (window as any).MediaRecorder !== "undefined";
@@ -142,5 +144,6 @@ export function useVoice({ lang, continuous = false, transcribe }: UseVoiceOpts)
   const getText = useCallback(() => [...finals.current, partialRef.current].join(" ").replace(/\s+/g, " ").trim(), []);
   const elapsedS = () => (startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : 0);
 
-  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS, getText, heardAny };
+  const downloadPack = useCallback(async () => "unavailable" as const, []);
+  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS, getText, heardAny, downloadPack };
 }

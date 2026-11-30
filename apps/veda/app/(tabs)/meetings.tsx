@@ -7,6 +7,7 @@ import { useApp, useData } from "../../src/state/AppContext";
 import { useVoice, voiceAvailableHere, voicePrivacyNote } from "../../src/services/voice";
 import { Banner, Button, Divider, Empty, Field, Muted, Row, Screen, Section, Sheet, T } from "../../src/ui/kit";
 import { space, useTheme } from "../../src/ui/theme";
+import { VoiceFix } from "../../src/ui/VoiceFix";
 
 const STATUS: Record<string, string> = { recorded: "Recorded", transcribed: "Transcript ready", minutes_ready: "Minutes ready", shared: "Shared" };
 
@@ -120,7 +121,8 @@ export default function Meetings() {
             )}
           </View>
         )}
-        {err || voice.error ? <Banner tone="bad" text={err ?? voice.error ?? ""} /> : null}
+        <VoiceFix voice={voice} />
+        {err || (voice.error && voice.state !== "needs_download") ? <Banner tone="bad" text={err ?? voice.error ?? ""} /> : null}
       </Sheet>
 
       <Section title="Recent">

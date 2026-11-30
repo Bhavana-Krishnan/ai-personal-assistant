@@ -108,7 +108,19 @@ export default function Settings() {
               </View>
             ))}
           </View>
-        ) : <Muted>On the phone app, speech is turned into text on the phone itself. Audio isn't sent anywhere.</Muted>}
+        ) : (
+          <View style={{ gap: space.s }}>
+            {([
+              [false, "On this phone only (private, default)", "Speech is turned into text on the phone. Needs the phone's free offline speech pack for your language."],
+              [true, "Allow the phone's online speech", "Used when offline isn't possible. Audio goes to Google's speech service."],
+            ] as [boolean, string, string][]).map(([on, label, hint]) => (
+              <View key={String(on)}>
+                <Chip icon={!!app.settings.phoneOnlineVoice === on ? "radio-button-on" : "radio-button-off"} label={label} on={!!app.settings.phoneOnlineVoice === on} onPress={() => app.updateSettings({ phoneOnlineVoice: on })} />
+                <Muted v="tiny" style={{ marginTop: 4, marginLeft: space.s }}>{hint}</Muted>
+              </View>
+            ))}
+          </View>
+        )}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.s, marginTop: space.m }}>
           <Chip icon={app.settings.speakReplies !== false ? "volume-high" : "volume-mute"} label={app.settings.speakReplies !== false ? "Read replies aloud in conversation mode" : "Replies are silent"} on={app.settings.speakReplies !== false} onPress={() => app.updateSettings({ speakReplies: app.settings.speakReplies === false })} />
         </View>
