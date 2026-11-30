@@ -26,6 +26,14 @@ export default function Meetings() {
   const voice = useVoice({ lang: app.profile.language, continuous: true, persistAudio: true, transcribe: tx });
   const canRecord = voiceAvailableHere();
 
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!recording) return;
+    setSeconds(0);
+    const h = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(h);
+  }, [recording]);
+
   async function startRecording() { setErr(null); await voice.start(); setRecording(true); }
 
   // The provider engine only has text after stop() finishes transcribing.
@@ -43,7 +51,7 @@ export default function Meetings() {
   }
 
   async function finishSave() {
-    const transcript = voice.fullText.trim();
+    const transcript = voice.getText();
     if (!transcript) { setErr("Nothing was picked up. Check the microphone and try again."); return; }
     const m = await app.veda.createMeeting({ title: title.trim() || "Meeting", transcript, audioUri: voice.audioUri, durationS: voice.elapsedS() });
     app.refresh();
@@ -84,7 +92,9 @@ export default function Meetings() {
               <T style={{ fontWeight: "700" }}>Recording {title ? `“${title}”` : ""}</T>
             </View>
             <Muted v="tiny">{Platform.OS === "web" ? voicePrivacyNote() : "Transcribing on this phone. Audio stays here."}</Muted>
-            <T v="small" numberOfLines={6}>{voice.fullText || "Listening…"}</T>
+            <T v="small" numberOfLines={6}>{voice.fullText || "Listening… start talking and the words will appear here."}</T>
+            {!voice.heardAny && seconds >= 8 ? <Banner tone="warn" text={Platform.OS === "web" ? "Not hearing anything yet. Check the browser allows the microphone for this site (the icon at the left of the address bar) and that the right microphone is selected. Chrome or Edge works best." : "Not hearing anything yet. Check the microphone isn't blocked, and that the phone has the offline speech pack for your language."} /> : null}
+            <Muted v="tiny">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} · {voice.getText().split(/\s+/).filter(Boolean).length} words so far</Muted>
             <Button kind="danger" icon="stop" label="Stop and save" onPress={stopRecording} />
           </View>
         ) : (

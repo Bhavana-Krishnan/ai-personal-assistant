@@ -93,8 +93,13 @@ export function planNotifications(opts: {
     for (const md of opts.meds ?? []) {
       if (!md.active) continue;
       for (const time of md.times) {
-        // Daily repeating reminder; day-of-week filters are applied when the app opens.
-        out.push({ id: `med-${md.id}-${time}`, at: `${today}T${time}`, repeat: "daily", route: "/home", title: `${md.person}: ${md.medicine}`, body: md.notes ? md.notes : "Tap to mark it given." });
+        const base = { route: "/home", title: `${md.person}: ${md.medicine}`, body: md.notes ? md.notes : "Tap to mark it given." };
+        if (!md.days.length) { out.push({ ...base, id: `med-${md.id}-${time}`, at: `${today}T${time}`, repeat: "daily" }); continue; }
+        // Only on the chosen weekdays: one weekly reminder per day.
+        for (const d of md.days) {
+          const date = addDays(today, (d - weekdayOf(today) + 7) % 7);
+          out.push({ ...base, id: `med-${md.id}-${time}-d${d}`, at: `${date}T${time}`, repeat: "weekly" });
+        }
       }
     }
   }

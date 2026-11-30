@@ -47,6 +47,9 @@ export function useVoice({ lang, continuous = false, transcribe }: UseVoiceOpts)
   const [error, setError] = useState<string | null>(null);
   const [audioUri, setAudioUri] = useState<string | null>(null);
   const finals = useRef<string[]>([]);
+  const partialRef = useRef("");
+  const endWaiters = useRef<(() => void)[]>([]);
+  const [heardAny, setHeardAny] = useState(false);
   const rec = useRef<any>(null);
   const media = useRef<{ recorder: any; stream: MediaStream; chunks: Blob[] } | null>(null);
   const wantOn = useRef(false);
@@ -68,6 +71,8 @@ export function useVoice({ lang, continuous = false, transcribe }: UseVoiceOpts)
       }
       setText(finals.current.join(" ").trim());
       setPartial(interim);
+      partialRef.current = interim;
+      if (interim || finals.current.length) setHeardAny(true);
     };
     r.onerror = (e: any) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
@@ -77,17 +82,20 @@ export function useVoice({ lang, continuous = false, transcribe }: UseVoiceOpts)
     };
     // Chrome ends sessions after a pause; restart while the user still wants to talk (meetings).
     r.onend = () => {
-      setPartial("");
+      // Keep a half-finished sentence rather than losing it.
+      if (partialRef.current.trim()) { finals.current.push(partialRef.current.trim()); setText(finals.current.join(" ").trim()); }
+      partialRef.current = ""; setPartial("");
       if (wantOn.current && continuous) { try { r.start(); return; } catch { /* fall through */ } }
       wantOn.current = false;
       setState((s) => (s === "listening" ? "idle" : s));
+      endWaiters.current.splice(0).forEach((f) => f());
     };
     rec.current = r;
     r.start();
   }, [lang, continuous]);
 
   const start = useCallback(async () => {
-    setError(null); finals.current = []; setText(""); setPartial(""); setAudioUri(null);
+    setError(null); finals.current = []; partialRef.current = ""; setText(""); setPartial(""); setAudioUri(null); setHeardAny(false);
     const engine = currentEngine;
     if (!voiceAvailableHere(engine)) { setState("unsupported"); return; }
     startedAt.current = Date.now();
@@ -108,7 +116,13 @@ export function useVoice({ lang, continuous = false, transcribe }: UseVoiceOpts)
 
   const stop = useCallback(async () => {
     wantOn.current = false;
-    if (rec.current) { try { rec.current.stop(); } catch { /* */ } rec.current = null; setState("idle"); return; }
+    if (rec.current) {
+      // Wait for Chrome's last results (they arrive just after stop) before reporting idle.
+      const r = rec.current; rec.current = null;
+      await new Promise<void>((res) => { endWaiters.current.push(res); try { r.stop(); } catch { res(); } setTimeout(res, 2500); });
+      setState("idle");
+      return;
+    }
     const m = media.current; media.current = null;
     if (!m) { setState("idle"); return; }
     await new Promise<void>((res) => { m.recorder.onstop = () => res(); m.recorder.stop(); });
@@ -123,8 +137,10 @@ export function useVoice({ lang, continuous = false, transcribe }: UseVoiceOpts)
     } catch (e: any) { setError(e?.message ?? String(e)); setState("error"); }
   }, [transcribe, lang]);
 
-  const reset = useCallback(() => { finals.current = []; setText(""); setPartial(""); setAudioUri(null); }, []);
+  const reset = useCallback(() => { finals.current = []; partialRef.current = ""; setText(""); setPartial(""); setAudioUri(null); setHeardAny(false); }, []);
+  /** The complete transcript right now, including anything not yet shown. */
+  const getText = useCallback(() => [...finals.current, partialRef.current].join(" ").replace(/\s+/g, " ").trim(), []);
   const elapsedS = () => (startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : 0);
 
-  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS };
+  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS, getText, heardAny };
 }

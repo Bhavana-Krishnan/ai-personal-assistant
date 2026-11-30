@@ -118,6 +118,14 @@ test("reminders cover bills, salary day, medicines, family dates and habits", as
   assert.ok(ids.some((i) => i.startsWith("fam-bday_")));
 });
 
+test("weekday medicine reminders repeat only on those days", async () => {
+  const v = mk(); // Friday 27 Nov 2026
+  const med = await v.life.addMed({ person: "Amma", medicine: "Vitamin D", times: ["09:00"], days: [0, 3] }); // Sun, Wed
+  const plan = planNotifications({ prefs: { morning: null, midday: null, evening: null, fridayList: null, monthlyListDay: 1 }, today: v.today(), tasks: [], modules: ["home"], meds: [med] });
+  const meds = plan.filter((p) => p.id.startsWith(`med-${med.id}`));
+  assert.deepEqual(meds.map((m) => [m.at, m.repeat]), [["2026-11-29T09:00", "weekly"], ["2026-12-02T09:00", "weekly"]]);
+});
+
 test("new modules expose their tools only when switched on", () => {
   const off = toolsFor(["tasks"]).map((t) => t.name);
   const on = toolsFor(["tasks", "home", "family", "growth"]).map((t) => t.name);

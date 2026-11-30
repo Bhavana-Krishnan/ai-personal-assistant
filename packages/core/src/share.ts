@@ -49,6 +49,13 @@ export function mailtoUrl(to: string[], subject: string, body: string): string {
   return `mailto:${to.map(encodeURIComponent).join(",")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\*/g, "").replace(/_/g, ""))}`;
 }
 
+/** Gmail's web compose window, for the browser app where mailto: often has no mail program behind it. */
+export function gmailComposeUrl(to: string[], subject: string, body: string): string {
+  const text = body.replace(/\*/g, "").replace(/_/g, "");
+  const clipped = text.length > 6000 ? `${text.slice(0, 6000)}\n…` : text;
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to.join(","))}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(clipped)}`;
+}
+
 export function smsUrl(text: string, phone = ""): string {
   return `sms:${phone}?body=${encodeURIComponent(text)}`;
 }

@@ -35,12 +35,15 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
   const [audioUri, setAudioUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const finals = useRef<string[]>([]);
+  const partialRef = useRef("");
+  const [heardAny, setHeardAny] = useState(false);
   const startedAt = useRef<number>(0);
 
   useSpeechRecognitionEvent("result", (e: any) => {
     const t = e.results?.[0]?.transcript ?? "";
-    if (e.isFinal) { finals.current.push(t); setText(finals.current.join(" ").trim()); setPartial(""); }
-    else setPartial(t);
+    if (t) setHeardAny(true);
+    if (e.isFinal) { finals.current.push(t); setText(finals.current.join(" ").trim()); setPartial(""); partialRef.current = ""; }
+    else { setPartial(t); partialRef.current = t; }
   });
   useSpeechRecognitionEvent("end", () => setState((s) => (s === "listening" ? "idle" : s)));
   useSpeechRecognitionEvent("audioend", (e: any) => { if (e?.uri) setAudioUri(e.uri); });
@@ -68,9 +71,14 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
     setState("listening");
   }, [lang, continuous, persistAudio]);
 
-  const stop = useCallback(() => { try { ExpoSpeechRecognitionModule.stop(); } catch { /* already stopped */ } setState("idle"); }, []);
-  const reset = useCallback(() => { finals.current = []; setText(""); setPartial(""); setAudioUri(null); }, []);
+  const stop = useCallback(async () => {
+    try { ExpoSpeechRecognitionModule.stop(); } catch { /* already stopped */ }
+    await new Promise((r) => setTimeout(r, 800)); // let the last result arrive
+    setState("idle");
+  }, []);
+  const reset = useCallback(() => { finals.current = []; partialRef.current = ""; setText(""); setPartial(""); setAudioUri(null); setHeardAny(false); }, []);
+  const getText = useCallback(() => [...finals.current, partialRef.current].join(" ").replace(/\s+/g, " ").trim(), []);
   const elapsedS = () => (startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : 0);
 
-  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS };
+  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS, getText, heardAny };
 }

@@ -199,6 +199,15 @@ test("message conversion for all three providers", () => {
   assert.equal(detectProvider("sk-proj-1"), "openai");
 });
 
+test("OpenAI JSON mode always mentions JSON in the input", async () => {
+  const f = fakeFetch([{ output: [{ type: "message", content: [{ type: "output_text", text: "{}" }] }] }]);
+  const p = createProvider({ provider: "openai", apiKey: "sk-1", model: "gpt-x", fetch: f });
+  await p.generate({ system: "Return JSON: {...}", messages: [{ role: "user", text: "buy curd, call plumber" }], json: true });
+  const input = f.calls[0]!.body.input as any[];
+  assert.ok(input.some((i) => /json/i.test(i.content)), "the word json must be in an input message");
+  assert.equal(f.calls[0]!.body.text.format.type, "json_object");
+});
+
 test("OpenAI adapter uses the Responses API with store=false", async () => {
   const f = fakeFetch([{ output: [{ type: "function_call", call_id: "c9", name: "add_task", arguments: '{"title":"x"}' }], usage: { input_tokens: 3, output_tokens: 2 } }]);
   const p = createProvider({ provider: "openai", apiKey: "sk-1", model: "gpt-x", fetch: f });
@@ -233,4 +242,12 @@ test("Anthropic adapter sends browser-access header and maps errors", async () =
 test("captions become plain transcript lines", () => {
   const vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\n<v Ravi>We ship Friday.</v>\n\n2\n00:00:04.000 --> 00:00:05.000\n<v Bhavana>Agreed.";
   assert.equal(captionsToText(vtt), "Ravi: We ship Friday.\nBhavana: Agreed.");
+});
+
+test("Gmail compose link carries recipients, subject and plain body", async () => {
+  const { gmailComposeUrl } = await import("../src/index.ts");
+  const u = new URL(gmailComposeUrl(["ravi@x.com", "asha@y.com"], "Minutes: Sprint sync", "*Summary*\nShip Friday"));
+  assert.equal(u.searchParams.get("to"), "ravi@x.com,asha@y.com");
+  assert.equal(u.searchParams.get("su"), "Minutes: Sprint sync");
+  assert.equal(u.searchParams.get("body"), "Summary\nShip Friday");
 });

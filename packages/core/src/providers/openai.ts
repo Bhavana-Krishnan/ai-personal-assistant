@@ -41,7 +41,13 @@ export function openaiProvider(cfg: ProviderConfig): Provider {
       if (req.tools?.length) {
         body.tools = req.tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: t.parameters }));
       }
-      if (req.json) body.text = { format: { type: "json_object" } };
+      if (req.json) {
+        body.text = { format: { type: "json_object" } };
+        // OpenAI requires the word "json" in the input messages (not just the instructions) for JSON mode.
+        if (!body.input.some((i: any) => typeof i.content === "string" && /json/i.test(i.content))) {
+          body.input.push({ role: "user", content: "Reply with a single JSON object only." });
+        }
+      }
       const res = await fetch(`${BASE}/responses`, { method: "POST", headers: headers(cfg.apiKey), body: JSON.stringify(body), signal: opts.signal });
       if (!res.ok) await raiseFor("openai", res);
       const j = await res.json();
