@@ -165,18 +165,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   if (bootError) {
     return (
-      <View style={{ flex: 1, padding: 24, justifyContent: "center", backgroundColor: "#F3F4F8" }}>
-        <Text style={{ fontSize: 20, fontWeight: "700", color: "#1F2A5C", marginBottom: 8 }}>VEDA couldn't start</Text>
-        <Text style={{ fontSize: 15, color: "#1F2A5C" }}>{bootError}</Text>
-        <Text style={{ fontSize: 13, color: "#5B6280", marginTop: 12 }}>Share this message with the developer. Your data has not been changed.</Text>
+      <View style={{ flex: 1, padding: 24, justifyContent: "center", backgroundColor: "#F5F2EE" }}>
+        <Text style={{ fontSize: 20, fontWeight: "700", color: "#2B2420", marginBottom: 8 }}>VEDA couldn't start</Text>
+        <Text style={{ fontSize: 15, color: "#2B2420" }}>{bootError}</Text>
+        <Text style={{ fontSize: 13, color: "#6B635C", marginTop: 12 }}>Share this message with the developer. Your data has not been changed.</Text>
       </View>
     );
   }
   if (!value) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#F3F4F8" }}>
-        <Text style={{ fontSize: 28, fontWeight: "700", color: "#1F2A5C" }}>VEDA</Text>
-        <Text style={{ fontSize: 14, color: "#5B6280", marginTop: 6 }}>Getting your day ready…</Text>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#F5F2EE" }}>
+        <Text style={{ fontSize: 28, fontWeight: "700", color: "#2B2420" }}>VEDA</Text>
+        <Text style={{ fontSize: 14, color: "#6B635C", marginTop: 6 }}>Getting your day ready…</Text>
       </View>
     );
   }

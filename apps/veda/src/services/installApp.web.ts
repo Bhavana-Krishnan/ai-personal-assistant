@@ -8,7 +8,7 @@ export function setupInstallableApp() {
   const base = (process.env.EXPO_BASE_URL || "").replace(/\/$/, "");
   if (!document.querySelector('link[rel="manifest"]')) {
     const link = document.createElement("link"); link.rel = "manifest"; link.href = `${base}/manifest.json`; document.head.appendChild(link);
-    const theme = document.createElement("meta"); theme.name = "theme-color"; theme.content = "#1F2A5C"; document.head.appendChild(theme);
+    const theme = document.createElement("meta"); theme.name = "theme-color"; theme.content = "#2B2420"; document.head.appendChild(theme);
     const apple = document.createElement("link"); apple.rel = "apple-touch-icon"; apple.href = `${base}/icon-192.png`; document.head.appendChild(apple);
   }
   if ("serviceWorker" in navigator && location.hostname !== "localhost") {
