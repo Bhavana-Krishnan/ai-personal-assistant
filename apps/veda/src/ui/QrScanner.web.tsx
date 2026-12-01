@@ -29,10 +29,20 @@ export function QrScanner({ onCode, height = 320 }: { onCode: (text: string) => 
               if (detector) {
                 for (const c of await detector.detect(v)) cb.current(c.rawValue);
               } else if (ctx) {
-                canvas.width = v.videoWidth; canvas.height = v.videoHeight;
-                ctx.drawImage(v, 0, 0);
-                const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+                // Scan a scaled-down frame (fast), then the centre square at full detail
+                // (catches a phone propped further from the camera).
+                const scale = Math.min(1, 800 / v.videoWidth);
+                canvas.width = Math.round(v.videoWidth * scale); canvas.height = Math.round(v.videoHeight * scale);
+                ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+                let img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                let code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+                if (!code) {
+                  const side = Math.min(v.videoWidth, v.videoHeight) * 0.6;
+                  canvas.width = canvas.height = Math.round(Math.min(side, 600));
+                  ctx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+                  img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                  code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+                }
                 if (code?.data) cb.current(code.data);
               }
             } catch { /* keep scanning */ }

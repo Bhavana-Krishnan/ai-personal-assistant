@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { daysUntil, helperMonth, inr, weekdayOf, type AttendanceStatus, type Bill } from "@veda/core";
@@ -16,7 +17,7 @@ export default function Home() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/more")} />
         <T v="h1">Home</T>
       </View>
       <Muted>Bills, household help and family medicines, with reminders on this device.</Muted>

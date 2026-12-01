@@ -140,15 +140,23 @@ export function fromB64url(s: string): Uint8Array {
 
 // ── backup file ────────────────────────────────────────────────────────────────
 
-export function backupFileText(sealed: Uint8Array, createdAt: string): string {
-  return JSON.stringify({ app: "VEDA", kind: "encrypted-backup", version: 1, createdAt, data: toB64url(sealed) });
+export type VedaFileKind = "backup" | "move";
+
+/** "backup" is opened with the user's password; "move" with the 8-character move code. */
+export function backupFileText(sealed: Uint8Array, createdAt: string, kind: VedaFileKind = "backup"): string {
+  return JSON.stringify({
+    app: "VEDA", kind: kind === "move" ? "move-file" : "encrypted-backup", version: 1, createdAt,
+    howToOpen: "Open VEDA → More → Move to another device → Open a VEDA file. This file is encrypted; other apps can't read it.",
+    data: toB64url(sealed),
+  });
 }
-export function readBackupFile(text: string): Uint8Array {
+export function readVedaFile(text: string): { kind: VedaFileKind; createdAt: string; sealed: Uint8Array } {
   let j: any;
-  try { j = JSON.parse(text); } catch { throw new Error("This isn't a VEDA backup file."); }
-  if (j?.app !== "VEDA" || j?.kind !== "encrypted-backup" || typeof j.data !== "string") throw new Error("This isn't a VEDA backup file.");
-  return fromB64url(j.data);
+  try { j = JSON.parse(text); } catch { throw new Error("This isn't a VEDA file."); }
+  if (j?.app !== "VEDA" || !["encrypted-backup", "move-file"].includes(j?.kind) || typeof j.data !== "string") throw new Error("This isn't a VEDA file.");
+  return { kind: j.kind === "move-file" ? "move" : "backup", createdAt: String(j.createdAt ?? ""), sealed: fromB64url(j.data) };
 }
+export function readBackupFile(text: string): Uint8Array { return readVedaFile(text).sealed; }
 
 // ── move codes and QR frames ───────────────────────────────────────────────────
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { Platform, View } from "react-native";
 import { useRouter } from "expo-router";
 import { addDays, habitStreak, newId, toMinutes, weeklyReflection, type FocusBlock } from "@veda/core";
@@ -53,7 +54,7 @@ export default function Growth() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/more")} />
         <T v="h1">For you</T>
       </View>
       <Muted>Small habits, time that's yours, and goals broken into steps that fit your day.</Muted>

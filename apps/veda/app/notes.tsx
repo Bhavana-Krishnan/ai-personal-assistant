@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import type { SearchHit } from "@veda/core";
@@ -22,7 +23,7 @@ export default function Notes() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/more")} />
         <T v="h1">Notes and voice notes</T>
       </View>
       <Muted>Everything you've said or saved, searchable on this device.</Muted>

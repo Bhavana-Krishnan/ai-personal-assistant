@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -76,7 +77,7 @@ export default function Chat() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.s }}>
-          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+          <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/")} />
           <T v="h2" style={{ flex: 1 }}>Ask VEDA</T>
           <IconButton icon="trash-outline" label="Clear conversation" onPress={() => { app.clearChat(); setMsgs([]); }} />
         </View>

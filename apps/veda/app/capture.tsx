@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { Platform, Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -103,7 +104,7 @@ export default function Capture() {
     <Screen bottomInset={48}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <T v="h1">{mode === "standup" ? "Standup" : "What's on your mind?"}</T>
-        <IconButton icon="close" label="Close" onPress={() => router.back()} />
+        <IconButton icon="close" label="Close" onPress={() => goBack(router, "/")} />
       </View>
       <View style={{ marginVertical: space.m }}>
         <Segmented options={[{ key: "capture", label: "Brain dump" }, { key: "standup", label: "Standup" }]} value={mode} onChange={(m) => { setMode(m); setItems(null); setStandup(null); setSaved(null); }} />
@@ -129,7 +130,7 @@ export default function Capture() {
       <Field multiline value={text} onChangeText={(v) => { setTyped(v); voice.setText(v); }} placeholder={mode === "standup" ? "Yesterday I finished… Today I'll… Blocked on…" : "Call the plumber tomorrow at 10, buy curd, standup moved to 10:30…"}
         style={{ minHeight: 120, textAlignVertical: "top", marginTop: space.m }} editable={!listening} />
       {err ? <Banner tone="bad" text={err} /> : null}
-      {saved ? <Banner text={saved} action={<Button small kind="quiet" label="Done" onPress={() => router.back()} />} /> : null}
+      {saved ? <Banner text={saved} action={<Button small kind="quiet" label="Done" onPress={() => goBack(router, "/")} />} /> : null}
 
       {!items && !standup && (
         <View style={{ flexDirection: "row", gap: space.s }}>
