@@ -11,7 +11,7 @@ import { VoiceFix } from "../../src/ui/VoiceFix";
 
 const STATUS: Record<string, string> = { recorded: "Recorded", transcribed: "Transcript ready", minutes_ready: "Minutes ready", shared: "Shared" };
 
-function fmtDur(s: number) { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
+function fmtDur(s: number) { if (s < 60) return `${Math.max(1, Math.round(s))} sec`; const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
 
 export default function Meetings() {
   const app = useApp();
