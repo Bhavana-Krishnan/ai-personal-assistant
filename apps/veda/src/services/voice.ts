@@ -27,6 +27,7 @@ export function voiceAvailableHere(_e?: VoiceEngine): boolean {
   try { return ExpoSpeechRecognitionModule.supportsOnDeviceRecognition() || ExpoSpeechRecognitionModule.isRecognitionAvailable(); } catch { return false; }
 }
 
+const isHarmless = (e: any) => /^(client|busy|no-speech|aborted|speech-timeout)$/i.test(String(e?.error ?? "")) || /client side error|no match|busy/i.test(String(e?.message ?? ""));
 const isMissingPack = (e: any) => /not yet downloaded|download|language-not-supported|offline/i.test(`${e?.error ?? ""} ${e?.message ?? ""}`);
 
 export interface UseVoiceOpts {
@@ -54,6 +55,17 @@ export function useVoice({ lang, continuous = false, persistAudio = false, pause
   const triedFallback = useRef(false);
   const startOpts = useRef<any>(null);
 
+  const restartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Android needs a moment between sessions, or it answers "busy"/"client".
+  const restartSoon = () => {
+    if (restartTimer.current) return;
+    restartTimer.current = setTimeout(() => {
+      restartTimer.current = null;
+      if (!wantOn.current || !startOpts.current) return;
+      try { ExpoSpeechRecognitionModule.start({ ...startOpts.current, lang: langInUse.current }); } catch { /* next end/error retries */ }
+    }, 350);
+  };
+
   useSpeechRecognitionEvent("result", (e: any) => {
     const t = e.results?.[0]?.transcript ?? "";
     if (t) setHeardAny(true);
@@ -64,15 +76,20 @@ export function useVoice({ lang, continuous = false, persistAudio = false, pause
   // (start a new session, keeping the words so far) until the user taps Stop.
   useSpeechRecognitionEvent("end", () => {
     if (partialRef.current.trim()) { finals.current.push(partialRef.current.trim()); partialRef.current = ""; setText(finals.current.join(" ").trim()); setPartial(""); }
-    if (wantOn.current && continuous && startOpts.current) {
-      try { ExpoSpeechRecognitionModule.start(startOpts.current); return; } catch { /* fall through */ }
-    }
+    if (wantOn.current && continuous && startOpts.current) { restartSoon(); return; }
     wantOn.current = false;
     setState((s) => (s === "listening" ? "idle" : s));
   });
   useSpeechRecognitionEvent("audioend", (e: any) => { if (e?.uri) setAudioUri(e.uri); });
   useSpeechRecognitionEvent("error", (e: any) => {
-    if (e?.error === "no-speech") { setState("idle"); return; }
+    // Android reports "client" / "busy" / "no-speech" when a session is stopped
+    // or restarted between pauses. They aren't real failures: keep listening if
+    // the user hasn't tapped Stop, otherwise just go quiet.
+    if (isHarmless(e)) {
+      if (wantOn.current && continuous && startOpts.current) { restartSoon(); return; }
+      if (!wantOn.current || e?.error === "no-speech") { setState((s) => (s === "listening" ? "idle" : s)); }
+      return;
+    }
     // English (India) pack missing? Many phones already have English (US) offline.
     if (isMissingPack(e) && langInUse.current === "en-IN" && !triedFallback.current && startOpts.current) {
       triedFallback.current = true; langInUse.current = "en-US";
@@ -118,6 +135,7 @@ export function useVoice({ lang, continuous = false, persistAudio = false, pause
 
   const stop = useCallback(async () => {
     wantOn.current = false;
+    if (restartTimer.current) { clearTimeout(restartTimer.current); restartTimer.current = null; }
     try { ExpoSpeechRecognitionModule.stop(); } catch { /* already stopped */ }
     await new Promise((r) => setTimeout(r, 800)); // let the last result arrive
     setState("idle");
