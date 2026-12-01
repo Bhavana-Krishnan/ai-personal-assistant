@@ -23,14 +23,14 @@ export default function More() {
     { icon: "school-outline", title: "Job search", sub: "Applications and follow-ups", href: "/career", show: app.settings.modules.includes("career") },
     { icon: "bulb-outline", title: "What VEDA knows", sub: "Everything remembered about you", href: "/memory" },
     { icon: "qr-code-outline", title: "Move to another device", sub: "Phone ↔ laptop by QR, or an encrypted backup file", href: "/move" },
-    { icon: "settings-outline", title: "Settings", sub: "AI provider, modules, reminders, app lock, privacy", href: "/settings" },
+    { icon: "settings-outline", title: "Settings", sub: "AI provider, voice, modules, reminders, app lock, privacy", href: "/settings" },
   ];
   return (
     <Screen>
       <T v="h1">More</T>
       <Sheet style={{ marginTop: space.l }}>
         {items.filter((i) => i.show !== false).map((i, n) => (
-          <View key={i.href}>
+          <View key={i.title}>
             {n > 0 ? <Divider /> : null}
             <Row onPress={() => router.push(i.href as any)} left={<Ionicons name={i.icon} size={22} color={t.text} />} title={i.title} subtitle={i.sub}
               right={<Ionicons name="chevron-forward" size={18} color={t.muted} />} />

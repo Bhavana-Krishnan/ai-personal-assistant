@@ -1,25 +1,25 @@
 // VEDA design tokens.
-// Palette: indigo ink (neel) and turmeric (haldi), with leaf green for "on track"
+// Palette: kajal (warm charcoal) and turmeric (haldi), with leaf green for "on track"
 // and chilli red for "over". Turmeric is reserved for the Speak button and the
 // single most important action on a screen.
 import { useColorScheme } from "react-native";
 
 export const palette = {
-  ink: "#1F2A5C",
-  inkSoft: "#3B4785",
+  ink: "#2B2420",
+  inkSoft: "#4A3F38",
   haldi: "#E3A008",
   haldiDeep: "#B97F00",
   leaf: "#2F7D5B",
   chilli: "#C2410C",
-  mist: "#F3F4F8",
+  mist: "#F5F2EE",
   white: "#FFFFFF",
-  slate: "#5B6280",
-  line: "#DCDFEA",
-  night: "#12172E",
-  nightRaised: "#1B2140",
-  nightLine: "#2C3460",
-  moon: "#EEF0F8",
-  moonMuted: "#A3A9C6",
+  slate: "#6B635C",
+  line: "#E4DED6",
+  night: "#171310",
+  nightRaised: "#221D19",
+  nightLine: "#3A322C",
+  moon: "#F5F0EA",
+  moonMuted: "#B5ABA0",
 };
 
 export type Theme = ReturnType<typeof makeTheme>;
@@ -39,7 +39,7 @@ function makeTheme(dark: boolean) {
     good: palette.leaf,
     bad: palette.chilli,
     tint: dark ? "rgba(227,160,8,0.14)" : "rgba(227,160,8,0.16)",
-    inkTint: dark ? "rgba(238,240,248,0.06)" : "rgba(31,42,92,0.06)",
+    inkTint: dark ? "rgba(245,240,234,0.06)" : "rgba(43,36,32,0.06)",
   };
 }
 

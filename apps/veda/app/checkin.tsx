@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { dueToday, staleTasks, type Task } from "@veda/core";
@@ -50,7 +51,7 @@ export default function Checkin() {
     <Screen bottomInset={48}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <T v="h1">Evening wrap-up</T>
-        <IconButton icon="close" label="Close" onPress={() => router.back()} />
+        <IconButton icon="close" label="Close" onPress={() => goBack(router, "/")} />
       </View>
       {data.due.length === 0 && data.stale.length === 0 ? (
         <Empty icon="moon-outline" title="All clear for today" body="Nothing left open. Anything on your mind for tomorrow?" action={<Button kind="accent" icon="mic" label="Note it down" onPress={() => router.replace("/capture")} />} />

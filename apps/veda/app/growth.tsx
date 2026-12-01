@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { Platform, View } from "react-native";
 import { useRouter } from "expo-router";
 import { addDays, habitStreak, newId, toMinutes, weeklyReflection, type FocusBlock } from "@veda/core";
@@ -6,6 +7,7 @@ import { useApp, useData } from "../src/state/AppContext";
 import { useVoice, voiceAvailableHere, voicePrivacyNote } from "../src/services/voice";
 import { Banner, Button, Check, Chip, Divider, Empty, Field, IconButton, Muted, Row, Screen, Section, Sheet, T } from "../src/ui/kit";
 import { space, useTheme } from "../src/ui/theme";
+import { VoiceFix } from "../src/ui/VoiceFix";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -27,7 +29,7 @@ export default function Growth() {
   const [err, setErr] = useState<string | null>(null);
   const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
   useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
-  const voice = useVoice({ lang: app.profile.language, transcribe: tx });
+  const voice = useVoice({ lang: app.profile.language, continuous: true, transcribe: tx });
   useEffect(() => { if (voice.text) setEntry(voice.text); }, [voice.text]);
 
   if (!data) return <Screen><View /></Screen>;
@@ -52,7 +54,7 @@ export default function Growth() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/more")} />
         <T v="h1">For you</T>
       </View>
       <Muted>Small habits, time that's yours, and goals broken into steps that fit your day.</Muted>
@@ -119,6 +121,7 @@ export default function Growth() {
           {voiceAvailableHere() ? <Button small kind="quiet" icon={voice.state === "listening" ? "stop" : "mic"} label={voice.state === "listening" ? "Stop" : "Speak"} onPress={voice.state === "listening" ? voice.stop : voice.start} /> : null}
           <Button small label="Save entry" disabled={!entry.trim()} onPress={async () => { await app.veda.life.addJournal(entry, voice.text ? "voice" : "typed"); setEntry(""); voice.reset(); app.refresh(); }} />
         </View>
+        <VoiceFix voice={voice} />
         {Platform.OS === "web" && voiceAvailableHere() ? <Muted v="tiny" style={{ marginTop: space.xs }}>{voicePrivacyNote()}</Muted> : null}
         {data.journal.length ? (
           <Sheet style={{ marginTop: space.m }}>

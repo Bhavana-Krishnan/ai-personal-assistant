@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useApp, useData } from "../src/state/AppContext";
@@ -13,7 +14,7 @@ export default function Memory() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/more")} />
         <T v="h1">What VEDA knows</T>
       </View>
       <Muted>VEDA uses these when planning and answering. Delete anything you don't want it to use.</Muted>

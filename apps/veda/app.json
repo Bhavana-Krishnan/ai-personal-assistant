@@ -28,7 +28,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#1F2A5C"
+        "backgroundColor": "#2B2420"
       },
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -41,8 +41,8 @@
       "favicon": "./assets/favicon.png",
       "name": "VEDA",
       "shortName": "VEDA",
-      "themeColor": "#1F2A5C",
-      "backgroundColor": "#F3F4F8"
+      "themeColor": "#2B2420",
+      "backgroundColor": "#F5F2EE"
     },
     "plugins": [
       "expo-router",
@@ -51,7 +51,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "backgroundColor": "#1F2A5C",
+          "backgroundColor": "#2B2420",
           "resizeMode": "contain"
         }
       ],
@@ -61,7 +61,7 @@
       [
         "expo-notifications",
         {
-          "color": "#1F2A5C"
+          "color": "#2B2420"
         }
       ],
       [

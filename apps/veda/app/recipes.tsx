@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { ageInMonths, nextFriday, recipesFromPantry, type Recipe } from "@veda/core";
@@ -46,7 +47,7 @@ export default function Recipes() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/more")} />
         <T v="h1">What can I cook?</T>
       </View>
       <Muted>Ideas from what's already at home, for your diet{data?.baby ? " and the baby" : ""}.</Muted>

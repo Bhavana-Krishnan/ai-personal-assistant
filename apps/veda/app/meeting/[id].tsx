@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { goBack } from "../../src/ui/nav";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { makeMinutes, minutesText, type Meeting, type Minutes } from "@veda/core";
@@ -55,7 +56,7 @@ export default function MeetingDetail() {
     setNote(parts.length ? `Saved. ${parts.join("; ")}.` : "Saved.");
   }
 
-  async function remove() { await app.veda.deleteMeeting(m!.id); app.refresh(); router.back(); }
+  async function remove() { await app.veda.deleteMeeting(m!.id); app.refresh(); goBack(router, "/meetings"); }
 
   const att = parsedAttendees();
   const emails = att.map((a) => a.email).filter(Boolean) as string[];
@@ -63,7 +64,7 @@ export default function MeetingDetail() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+        <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/meetings")} />
         <View style={{ flex: 1 }}>
           <T v="h1" numberOfLines={2}>{m.title}</T>
           <Muted>{m.startedAt.replace("T", " at ")}</Muted>

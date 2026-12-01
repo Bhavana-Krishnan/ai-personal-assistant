@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,6 +8,7 @@ import { useApp } from "../src/state/AppContext";
 import { Banner, Button, IconButton, Muted, T } from "../src/ui/kit";
 import { ShareBar } from "../src/ui/ShareBar";
 import { UndoBar } from "../src/ui/UndoBar";
+import { VoiceFix } from "../src/ui/VoiceFix";
 import { useVoice, voiceAvailableHere, voicePrivacyNote } from "../src/services/voice";
 import { speak, stopSpeaking } from "../src/services/speech";
 import { radius, space, useTheme } from "../src/ui/theme";
@@ -27,7 +29,7 @@ export default function Chat() {
   const [speaking, setSpeaking] = useState(false);
   const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
   useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
-  const voice = useVoice({ lang: app.profile.language, transcribe: tx });
+  const voice = useVoice({ lang: app.profile.language, pauseMs: 2500, transcribe: tx });
   const talkRef = useRef(false);
   talkRef.current = talk;
   const canTalk = voiceAvailableHere();
@@ -75,7 +77,7 @@ export default function Chat() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: space.s }}>
-          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+          <IconButton icon="chevron-back" label="Back" onPress={() => goBack(router, "/")} />
           <T v="h2" style={{ flex: 1 }}>Ask VEDA</T>
           <IconButton icon="trash-outline" label="Clear conversation" onPress={() => { app.clearChat(); setMsgs([]); }} />
         </View>
@@ -107,7 +109,8 @@ export default function Chat() {
           <View style={{ padding: space.m, borderTopWidth: 1, borderTopColor: t.line, backgroundColor: t.surface, alignItems: "center", gap: space.s }}>
             <T style={{ fontWeight: "700" }}>{speaking ? "VEDA is speaking…" : busy ? "Thinking…" : voice.state === "transcribing" ? "Turning that into text…" : voice.state === "listening" ? "Listening… pause when you're done" : "Tap the mic to talk"}</T>
             {voice.fullText ? <Muted numberOfLines={2}>{voice.fullText}</Muted> : null}
-            {voice.error ? <Banner tone="bad" text={voice.error} /> : null}
+            <VoiceFix voice={voice} />
+            {voice.error && voice.state !== "needs_download" ? <Banner tone="bad" text={voice.error} /> : null}
             <View style={{ flexDirection: "row", gap: space.s }}>
               {voice.state === "listening" ? <Button kind="accent" icon="send" label="Done talking" onPress={() => voice.stop()} /> : <Button kind="accent" icon="mic" label="Talk" disabled={busy || speaking} onPress={() => { stopSpeaking(); voice.start(); }} />}
               <Button kind="quiet" icon="close" label="End conversation" onPress={endTalk} />

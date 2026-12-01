@@ -8,7 +8,11 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-spe
 import { useCallback, useRef, useState } from "react";
 import type { Lang, VoiceEngine } from "@veda/core";
 
-export type VoiceState = "idle" | "listening" | "transcribing" | "unsupported" | "denied" | "error";
+let allowOnline = false;
+/** Set from Settings → Voice: use the phone's online speech service if offline isn't possible. */
+export function setPhoneOnlineVoice(on: boolean) { allowOnline = on; }
+
+export type VoiceState = "idle" | "listening" | "transcribing" | "unsupported" | "denied" | "error" | "needs_download";
 
 /** Phones always use on-device recognition; the engine setting only matters on web. */
 export function setWebVoiceEngine(_e: VoiceEngine) { /* no-op on phones */ }
@@ -17,18 +21,26 @@ export function voicePrivacyNote(_e?: VoiceEngine): string { return "Voice is tu
 
 export function voiceAvailableHere(_e?: VoiceEngine): boolean {
   if (Platform.OS === "web") return false;
-  try { return ExpoSpeechRecognitionModule.supportsOnDeviceRecognition(); } catch { return false; }
+  if (allowOnline) return true;
+  // Some phones report false until the offline pack is downloaded; let them try,
+  // and offer the download if recognition says the pack is missing.
+  try { return ExpoSpeechRecognitionModule.supportsOnDeviceRecognition() || ExpoSpeechRecognitionModule.isRecognitionAvailable(); } catch { return false; }
 }
+
+const isMissingPack = (e: any) => /not yet downloaded|download|language-not-supported|offline/i.test(`${e?.error ?? ""} ${e?.message ?? ""}`);
 
 export interface UseVoiceOpts {
   lang: Lang;
   continuous?: boolean;       // meetings: keep going until stopped
   persistAudio?: boolean;     // meetings: also keep the audio file on the device
+  /** Talk mode: how long a pause ends your turn. Ignored when continuous. */
+  pauseMs?: number;
   transcribe?: unknown;       // web only
 }
 
 /** Hook wrapping on-device recognition. `text` is the full transcript so far. */
-export function useVoice({ lang, continuous = false, persistAudio = false }: UseVoiceOpts) {
+export function useVoice({ lang, continuous = false, persistAudio = false, pauseMs = 2500 }: UseVoiceOpts) {
+  const wantOn = useRef(false);
   const [state, setState] = useState<VoiceState>("idle");
   const [text, setText] = useState("");
   const [partial, setPartial] = useState("");
@@ -38,6 +50,9 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
   const partialRef = useRef("");
   const [heardAny, setHeardAny] = useState(false);
   const startedAt = useRef<number>(0);
+  const langInUse = useRef<string>(lang);
+  const triedFallback = useRef(false);
+  const startOpts = useRef<any>(null);
 
   useSpeechRecognitionEvent("result", (e: any) => {
     const t = e.results?.[0]?.transcript ?? "";
@@ -45,10 +60,29 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
     if (e.isFinal) { finals.current.push(t); setText(finals.current.join(" ").trim()); setPartial(""); partialRef.current = ""; }
     else { setPartial(t); partialRef.current = t; }
   });
-  useSpeechRecognitionEvent("end", () => setState((s) => (s === "listening" ? "idle" : s)));
+  // Phones end a session at the first pause. In continuous mode keep listening
+  // (start a new session, keeping the words so far) until the user taps Stop.
+  useSpeechRecognitionEvent("end", () => {
+    if (partialRef.current.trim()) { finals.current.push(partialRef.current.trim()); partialRef.current = ""; setText(finals.current.join(" ").trim()); setPartial(""); }
+    if (wantOn.current && continuous && startOpts.current) {
+      try { ExpoSpeechRecognitionModule.start(startOpts.current); return; } catch { /* fall through */ }
+    }
+    wantOn.current = false;
+    setState((s) => (s === "listening" ? "idle" : s));
+  });
   useSpeechRecognitionEvent("audioend", (e: any) => { if (e?.uri) setAudioUri(e.uri); });
   useSpeechRecognitionEvent("error", (e: any) => {
     if (e?.error === "no-speech") { setState("idle"); return; }
+    // English (India) pack missing? Many phones already have English (US) offline.
+    if (isMissingPack(e) && langInUse.current === "en-IN" && !triedFallback.current && startOpts.current) {
+      triedFallback.current = true; langInUse.current = "en-US";
+      try { ExpoSpeechRecognitionModule.start({ ...startOpts.current, lang: "en-US" }); return; } catch { /* fall through */ }
+    }
+    if (isMissingPack(e) && !allowOnline) {
+      setError("This phone needs its offline speech pack for your language. Download it once (it's free and stays on the phone), or allow online speech.");
+      setState("needs_download");
+      return;
+    }
     setError(e?.message ?? String(e?.error ?? "Speech recognition stopped"));
     setState("error");
   });
@@ -60,18 +94,30 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
     if (!perm.granted) { setState("denied"); return; }
     finals.current = []; setText(""); setPartial(""); setAudioUri(null);
     startedAt.current = Date.now();
-    ExpoSpeechRecognitionModule.start({
+    langInUse.current = lang; triedFallback.current = false;
+    startOpts.current = {
       lang,
       interimResults: true,
       continuous,
-      requiresOnDeviceRecognition: true,
+      requiresOnDeviceRecognition: !allowOnline,
       addsPunctuation: true,
+      // Android: wait longer before deciding you've finished a sentence.
+      androidIntentOptions: {
+        EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: continuous ? 6000 : pauseMs,
+        EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: continuous ? 6000 : pauseMs,
+        EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS: 2000,
+      },
+      // iOS: keep the session open across pauses.
+      iosTaskHint: continuous ? "dictation" : "unspecified",
       ...(persistAudio ? { recordingOptions: { persist: true } } : {}),
-    } as any);
+    };
+    wantOn.current = true;
+    ExpoSpeechRecognitionModule.start(startOpts.current);
     setState("listening");
   }, [lang, continuous, persistAudio]);
 
   const stop = useCallback(async () => {
+    wantOn.current = false;
     try { ExpoSpeechRecognitionModule.stop(); } catch { /* already stopped */ }
     await new Promise((r) => setTimeout(r, 800)); // let the last result arrive
     setState("idle");
@@ -80,5 +126,17 @@ export function useVoice({ lang, continuous = false, persistAudio = false }: Use
   const getText = useCallback(() => [...finals.current, partialRef.current].join(" ").replace(/\s+/g, " ").trim(), []);
   const elapsedS = () => (startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : 0);
 
-  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS, getText, heardAny };
+  /** Android 13+: opens the system prompt to download the offline speech pack. */
+  const downloadPack = useCallback(async (): Promise<"started" | "unavailable"> => {
+    try {
+      await (ExpoSpeechRecognitionModule as any).androidTriggerOfflineModelDownload({ locale: lang });
+      setError("Downloading the speech pack. When it finishes, tap the mic again."); setState("idle");
+      return "started";
+    } catch {
+      setError("Couldn't start the download here. Open the Google app → Settings → Voice → Offline speech recognition and download your language.");
+      return "unavailable";
+    }
+  }, [lang]);
+
+  return { state, text, partial, fullText: [text, partial].filter(Boolean).join(" "), audioUri, error, start, stop, reset, setText, elapsedS, getText, heardAny, downloadPack };
 }

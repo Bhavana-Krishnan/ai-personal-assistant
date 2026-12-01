@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { goBack } from "../src/ui/nav";
 import { Platform, Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,6 +8,7 @@ import { useApp } from "../src/state/AppContext";
 import { useVoice, voiceAvailableHere, voicePrivacyNote } from "../src/services/voice";
 import { Banner, Button, Check, Divider, Field, IconButton, Muted, Row, Screen, Segmented, Sheet, T } from "../src/ui/kit";
 import { ShareBar } from "../src/ui/ShareBar";
+import { VoiceFix } from "../src/ui/VoiceFix";
 import { palette, radius, space, useTheme } from "../src/ui/theme";
 
 type Mode = "capture" | "standup";
@@ -20,7 +22,7 @@ export default function Capture() {
   const [mode, setMode] = useState<Mode>(params.mode === "standup" ? "standup" : "capture");
   const [tx, setTx] = useState<{ provider: any; apiKey: string } | undefined>();
   useEffect(() => { app.voiceTranscribe().then(setTx); }, [app.hasKey]);
-  const voice = useVoice({ lang: app.profile.language, transcribe: tx });
+  const voice = useVoice({ lang: app.profile.language, continuous: true, transcribe: tx });
   const [spoken, setSpoken] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,7 +104,7 @@ export default function Capture() {
     <Screen bottomInset={48}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <T v="h1">{mode === "standup" ? "Standup" : "What's on your mind?"}</T>
-        <IconButton icon="close" label="Close" onPress={() => router.back()} />
+        <IconButton icon="close" label="Close" onPress={() => goBack(router, "/")} />
       </View>
       <View style={{ marginVertical: space.m }}>
         <Segmented options={[{ key: "capture", label: "Brain dump" }, { key: "standup", label: "Standup" }]} value={mode} onChange={(m) => { setMode(m); setItems(null); setStandup(null); setSaved(null); }} />
@@ -115,19 +117,20 @@ export default function Capture() {
             style={({ pressed }) => ({ width: 112, height: 112, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: listening ? palette.chilli : pressed ? palette.haldiDeep : palette.haldi })}>
             <Ionicons name={listening ? "stop" : "mic"} size={44} color={listening ? "#fff" : palette.ink} />
           </Pressable>
-          <Muted style={{ marginTop: space.s }}>{voice.state === "transcribing" ? "Turning your recording into text…" : listening ? "Listening. Tap to stop." : "Tap to speak"}</Muted>
+          <Muted style={{ marginTop: space.s, textAlign: "center", alignSelf: "stretch" }}>{voice.state === "transcribing" ? "Turning your recording into text…" : listening ? "Listening. Take your time; tap again when you're done." : "Tap to speak"}</Muted>
           {Platform.OS === "web" ? <Muted v="tiny" style={{ marginTop: space.xs, textAlign: "center", maxWidth: 420 }}>{voicePrivacyNote()}</Muted> : null}
         </View>
       ) : (
         <Banner text={Platform.OS === "web" ? `${voicePrivacyNote()} This browser can't use that option, so type here or pick another option in Settings → Voice.` : "This phone can't recognise speech offline, so VEDA won't send your voice anywhere. Type instead, or use the keyboard's mic."} />
       )}
       {voice.state === "denied" ? <Banner tone="bad" text="Microphone access is off. Turn it on in your phone's settings for VEDA." /> : null}
-      {voice.error ? <Banner tone="bad" text={voice.error} /> : null}
+      <VoiceFix voice={voice} />
+      {voice.error && voice.state !== "needs_download" ? <Banner tone="bad" text={voice.error} /> : null}
 
       <Field multiline value={text} onChangeText={(v) => { setTyped(v); voice.setText(v); }} placeholder={mode === "standup" ? "Yesterday I finished… Today I'll… Blocked on…" : "Call the plumber tomorrow at 10, buy curd, standup moved to 10:30…"}
         style={{ minHeight: 120, textAlignVertical: "top", marginTop: space.m }} editable={!listening} />
       {err ? <Banner tone="bad" text={err} /> : null}
-      {saved ? <Banner text={saved} action={<Button small kind="quiet" label="Done" onPress={() => router.back()} />} /> : null}
+      {saved ? <Banner text={saved} action={<Button small kind="quiet" label="Done" onPress={() => goBack(router, "/")} />} /> : null}
 
       {!items && !standup && (
         <View style={{ flexDirection: "row", gap: space.s }}>

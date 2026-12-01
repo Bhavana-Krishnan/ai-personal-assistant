@@ -4,7 +4,7 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 import * as nodeCrypto from "node:crypto";
 import {
   MemoryStore, Veda, buildPackage, applyPackage, sealPackage, openPackage, toFrames, FrameCollector, toB64url, fromB64url,
-  backupFileText, readBackupFile, makeMoveCode, normaliseMoveCode, packageSummary, type TransferCrypto, type Clock,
+  backupFileText, readBackupFile, readVedaFile, makeMoveCode, normaliseMoveCode, packageSummary, type TransferCrypto, type Clock,
 } from "../src/index.ts";
 
 // Node stand-in for the app's crypto (the app uses @noble AES-GCM + scrypt and pako).
@@ -61,7 +61,7 @@ test("sealed backup opens only with the right password and detects tampering", a
   await assert.rejects(openPackage(sealed, "wrong", cr), /Wrong password/);
   const bad = sealed.slice(); bad[bad.length - 5]! ^= 1;
   await assert.rejects(openPackage(bad, "correct horse", cr), /Wrong password or code, or the backup is damaged/);
-  assert.throws(() => readBackupFile("{}"), /isn't a VEDA backup/);
+  assert.throws(() => readBackupFile("{}"), /isn't a VEDA file/);
 });
 
 test("QR frames reassemble in any order, ignoring repeats and other sessions", async () => {
@@ -80,6 +80,18 @@ test("QR frames reassemble in any order, ignoring repeats and other sessions", a
   assert.deepEqual(c2.assemble(), sealed);
   assert.equal((await openPackage(c2.assemble(), normaliseMoveCode("k7p2 9qxd"), cr)).counts.tasks, 1);
   assert.equal(c.done, false);
+});
+
+test("move files open with the move code and say what they are", async () => {
+  const v = await sample();
+  const code = makeMoveCode((n) => globalThis.crypto.getRandomValues(new Uint8Array(n)));
+  const text = backupFileText(await sealPackage(await buildPackage(v.store, v.now()), code, cr), v.now(), "move");
+  const f = readVedaFile(text);
+  assert.equal(f.kind, "move");
+  assert.ok(JSON.parse(text).howToOpen.includes("Open a VEDA file"));
+  assert.equal((await openPackage(f.sealed, normaliseMoveCode(code.toLowerCase()), cr)).counts.tasks, 1);
+  assert.equal(readVedaFile(backupFileText(f.sealed, v.now())).kind, "backup");
+  assert.throws(() => readVedaFile('{"app":"VEDA","kind":"other","data":"x"}'), /isn't a VEDA file/);
 });
 
 test("move codes are 8 unambiguous characters", () => {

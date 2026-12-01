@@ -39,7 +39,7 @@ export function LockGate() {
   return (
     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: palette.ink, alignItems: "center", justifyContent: "center", padding: space.xl }}>
       <T v="hero" color="#fff">VEDA is locked</T>
-      <Muted style={{ color: "#C9CEE6", marginTop: space.s, marginBottom: space.xl }}>Your day stays private.</Muted>
+      <Muted style={{ color: "#D6CCC1", marginTop: space.s, marginBottom: space.xl }}>Your day stays private.</Muted>
       {Platform.OS === "web" ? (
         <View style={{ width: "100%", maxWidth: 320 }}>
           <Field value={pin} onChangeText={setPin} secureTextEntry keyboardType="number-pad" placeholder="PIN" autoFocus
@@ -48,7 +48,7 @@ export function LockGate() {
         </View>
       ) : <Button kind="accent" icon="finger-print" label="Unlock" onPress={unlockNative} />}
       {err ? <Muted style={{ color: "#FFD27A", marginTop: space.m }}>{err}</Muted> : null}
-      {Platform.OS === "web" ? <Muted v="tiny" style={{ color: "#C9CEE6", marginTop: space.xl, textAlign: "center", maxWidth: 360 }}>Forgot the PIN? Clearing this site's data in the browser removes the lock and everything stored here. Restore from a backup afterwards.</Muted> : null}
+      {Platform.OS === "web" ? <Muted v="tiny" style={{ color: "#D6CCC1", marginTop: space.xl, textAlign: "center", maxWidth: 360 }}>Forgot the PIN? Clearing this site's data in the browser removes the lock and everything stored here. Restore from a backup afterwards.</Muted> : null}
       <View style={{ position: "absolute", bottom: 0, height: 1, width: 1, backgroundColor: t.bg }} />
     </View>
   );
