@@ -1,161 +1,73 @@
-# AI Personal Assistant
+# VEDA — a private, voice-first assistant for busy parents
 
-A fully-working AI Personal Assistant built with **Python + FastAPI + Starlette**, powered by **Claude (Anthropic) or GPT (OpenAI)** via real tool-calling agents — not just a simple chatbot.
+VEDA plans your day around work, baby and home. Speak what's on your mind and it becomes tasks, reminders and shopping items. Record a meeting and get minutes to share on WhatsApp or email. It keeps the monthly groceries and the Friday vegetable run inside a budget you set in rupees.
 
----
+- **Android app, desktop app and website from one codebase** (Expo + installable web app). See [docs/RELEASE.md](docs/RELEASE.md)
+- **Private by default:** all data on the device, keys in the phone's keychain, no VEDA server, no account or login. Move data between devices by QR, or with an encrypted backup file
+- **Bring your own key:** Claude (Anthropic), OpenAI or Google Gemini
+- **India first:** ₹ budgets, IST, Indian staples and seasonal vegetables, festivals, household help, English, Hindi, Kannada, Tamil and Telugu
 
-## ✨ Features
+Full product and technical spec: [docs/SPEC.md](docs/SPEC.md).
 
-| Feature | Description |
-|---|---|
-| 🤖 **Tool-Calling Agent** | Multi-step agent loop using OpenAI function-calling or Anthropic tool-use — calls 20 tools per turn |
-| 🧠 **Persistent Memory** | Saves preferences, notes and habits to SQLite; recalled automatically every conversation |
-| ⚡ **6 AI Workflows** | Daily Plan, Baby Meals, Career Plan, Study Plan, Business Notes, Weekly Review |
-| ✅ **Task Manager** | Priority, categories (career / study / baby / business / home), due dates |
-| 📅 **Calendar + Reminders** | .ics feed — subscribe in Google Calendar / Apple Calendar / Outlook for push-notifications |
-| 💼 **Job Tracker** | Track applications through saved → applied → screening → interview → offer |
-| 🍼 **Baby Meal Planner** | Plan and log daily baby meals; AI suggests nutritious options |
-| 📝 **Notes** | Topic-based searchable notes (business calls, meeting decisions, etc.) |
-| 🔑 **BYO API Key** | Works with Anthropic **or** OpenAI — you choose the key and model |
+## Repository layout
 
----
-
-## 🏗️ Architecture
-
-```
-personal-assistant/
-├── app/
-│   ├── db.py            ← SQLite schema + helpers (tasks, events, prefs, meals, apps, chat)
-│   ├── tools.py         ← 20 tools the agent can call (add_task, add_event, remember_preference…)
-│   ├── llm.py           ← HTTP wrappers for OpenAI & Anthropic; full tool-calling agent loop
-│   ├── workflows.py     ← 6 multi-step AI workflows (chain multiple LLM + tool calls)
-│   ├── calendar_ics.py  ← RFC 5545 .ics builder with VALARM reminders
-│   └── main.py          ← Starlette/FastAPI routes (REST API + single-page UI)
-├── templates/
-│   └── index.html       ← Dark-mode SPA — Dashboard, Chat, Tasks, Calendar, Workflows…
-├── tests/
-│   └── test_tools.py    ← 12 unit tests (no API key needed)
-├── run.py               ← Entry point
-├── requirements.txt
-└── .env.example
+```text
+apps/veda/        Expo app (expo-router) — screens, on-device services, design system
+packages/core/    @veda/core — providers, agent loop, tools, planners (pure TypeScript, unit-tested)
+legacy/v2/        Previous Python/FastAPI version, kept for reference
+docs/SPEC.md      Product and technical spec
 ```
 
-### Agent loop (how tool-calling works)
+## Run it
 
-```
-User message
-     │
-     ▼
-  LLM API  ──► tool_calls?  ──YES──► tools.call(name, args)  ──► result back to LLM
-     │                                                                      │
-     │◄─────────────────────────────────────────────────────────────────────┘
-     │
-     ▼  (up to 10 hops)
-  Final text reply  ──► saved to chat history  ──► returned to UI
-```
-
-### Workflows (multi-step chains)
-
-Each workflow does **2–3 LLM calls** plus multiple tool calls:
-
-| Workflow | Steps |
-|---|---|
-| **Daily Plan** | read prefs + tasks → LLM plans time-slots → saves each slot as a calendar event |
-| **Baby Meals** | LLM plans 5 meals → saves each via `save_meal_plan` |
-| **Career Plan** | analyse applications → LLM suggests tasks → saves high-priority career tasks |
-| **Study Plan** | read study tasks + prefs → LLM builds 7-day schedule → saves as tasks |
-| **Business Notes** | paste sister call → LLM extracts decisions + action items → saves notes + tasks |
-| **Weekly Review** | reads all done tasks + apps → LLM writes review → saves to notes |
-
----
-
-## 🚀 Quick Start
-
-### 1. Clone & install
+Requires Node 20+ and, for phones, a development build (voice uses a native module, so Expo Go is not enough).
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ai-personal-assistant.git
-cd ai-personal-assistant
-pip install -r requirements.txt
+npm install
+cd apps/veda
+npx expo install --fix     # pins every Expo package to the versions of your installed Expo SDK
+npx expo start --web       # browser
+npx expo run:android       # Android device or emulator (development build)
+npx expo run:ios           # iPhone (development build, needs Xcode)
 ```
 
-### 2. Set your API key
+On first launch VEDA asks for your AI key, tests it live, and walks you through a five-step setup.
+
+## Test the engine
 
 ```bash
-cp .env.example .env
-# Edit .env — add your ANTHROPIC_API_KEY or OPENAI_API_KEY
+cd packages/core
+npm test          # 39 tests, no API key needed (uses Node's built-in TypeScript support)
+npx tsc --noEmit -p .
 ```
 
-Or set it in the UI under **⚙️ Settings** after the app starts (key stays in memory, never sent to any server other than Anthropic/OpenAI).
+## What is built in this version
 
-### 3. Run
+| Area | Status |
+| --- | --- |
+| Onboarding with live key check (Claude, OpenAI, Gemini), module picker, household and budgets | Built |
+| Today: timeline, due tasks, baby's next step, budget bar, "Plan my day" (re-planning replaces, never duplicates) | Built |
+| Speak: brain dump and standup, on-device speech, review before saving, share standup | Built |
+| Evening wrap-up (done / tomorrow / drop) and local check-in notifications, Friday list alert | Built |
+| Meetings: room recording with on-device transcript, upload .txt/.vtt/.srt, paste, minutes, edit, share; your action items become tasks | Built |
+| Baby: age-based routine, quick logs, shift routine, food ideas, week meal plan via AI, vaccine dates with reminders, caregiver share | Built |
+| Groceries: monthly list and Friday vegetable list fitted to budget, pantry, spend log, WhatsApp and Blinkit/Zepto copy | Built |
+| Chat with tools, drafts you approve before sending; memory screen; tasks; job tracker; settings, usage meter, export, delete all | Built |
+| Voice everywhere: on-device on phones; on the web, browser speech (default, labelled: audio goes to Google) or your OpenAI/Gemini key; every spoken note saved as text | Built |
+| Conversation mode: talk hands-free, VEDA answers out loud and listens again | Built |
+| Search everything you've said or saved (voice notes, meetings, notes, memory, tasks, bills, people) | Built |
+| Home: bills and renewals with reminders, household help attendance/advances/salary, family medicine reminders (as prescribed), recipes from what's at home | Built |
+| Family: birthdays, anniversaries, school events, Indian festivals 2026–27 with prep checklists | Built |
+| Work: waiting on others (auto-filled from minutes) with follow-up drafts, drafts in your own writing style, protected focus blocks | Built |
+| For you: habits with streaks, me-time, goals split into tasks, journal by voice, weekly reflection | Built |
+| Undo for every batch of changes VEDA makes; "why" shown on planned slots | Built |
+| Android build profiles (APK for testing, AAB for Play Store), installable desktop app with offline support, website on GitHub Pages, privacy policy | Built |
+| Move between phone and laptop by QR codes (encrypted, no internet); encrypted backup file to save and restore anywhere | Built |
+| App lock: fingerprint, face or phone PIN on phones; a VEDA PIN on the web | Built |
+| In-browser private Whisper, receipt scan, phone calendar sync, widgets, iPhone release | Planned |
 
-```bash
-python run.py
-# Open http://localhost:8000
-```
+## Privacy
 
-### 4. Connect your calendar
+Only the text a request needs goes to the AI provider you picked, called directly from your device with your key. OpenAI and Gemini requests ask the provider not to store them. Voice is recognised on the device; if a phone can't do that offline, VEDA says so instead of sending audio anywhere. Recording always shows a consent prompt.
 
-Go to **⚙️ Settings → Calendar Reminders** for instructions. Subscribe to:
-```
-http://localhost:8000/calendar.ics
-```
-in Google Calendar, Apple Calendar, or Outlook to get push-notifications on your phone.
-
----
-
-## 🧪 Tests
-
-```bash
-python -m pytest tests/ -v
-# 12 tests, no API key needed
-```
-
----
-
-## 💬 Example chat prompts
-
-```
-"Plan my day for tomorrow"
-"Add a study task: finish LangGraph tutorial, due Friday, high priority"
-"What applications should I follow up on this week?"
-"Plan baby's meals for today"
-"I had a call with my sister — we decided to stock gold bangles for December, 
- she will handle procurement, I'll post on Instagram by Saturday"
-"Remember that my wake time is 6:30 AM and I study best at night"
-"Show me my weekly review"
-```
-
----
-
-## 🛠️ Tools the agent has access to
-
-| Tool | Description |
-|---|---|
-| `get_current_time` | Current date/time in user's timezone |
-| `get_summary` | Dashboard snapshot |
-| `add_task` / `list_tasks` / `update_task` / `delete_task` | Full task CRUD |
-| `add_event` / `list_events` / `delete_event` | Calendar with repeats + alarms |
-| `remember_preference` / `list_preferences` / `forget_preference` | Long-term memory |
-| `save_note` / `search_notes` | Topic notes (business calls, decisions) |
-| `add_application` / `update_application` / `list_applications` / `delete_application` | Job tracker |
-| `save_meal_plan` / `get_meal_plan` | Daily baby meals |
-
----
-
-## 📦 Stack
-
-- **Backend**: Python 3.11+, Starlette (FastAPI-compatible), Uvicorn
-- **AI**: Anthropic Claude API or OpenAI API (HTTP calls, no heavy SDKs)
-- **Storage**: SQLite (zero-config, single file)
-- **Calendar**: RFC 5545 `.ics` with `VALARM` for push reminders
-- **UI**: Vanilla JS single-page app, dark-mode, zero build step
-
----
-
-## 📄 License
-
-MIT — free to use, modify and share.
-
-
+MIT licensed.

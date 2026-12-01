@@ -1,0 +1,101 @@
+{
+  "expo": {
+    "name": "VEDA",
+    "slug": "veda-assistant",
+    "scheme": "veda",
+    "version": "3.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.bhavanakrishnan.veda",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "VEDA listens when you tap Speak or Record, to turn what you say into tasks and meeting minutes.",
+        "NSSpeechRecognitionUsageDescription": "VEDA turns speech into text on your phone. Audio is not sent to VEDA."
+      },
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "com.bhavanakrishnan.veda",
+      "permissions": [
+        "RECORD_AUDIO",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "VIBRATE",
+        "CAMERA"
+      ],
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#2B2420"
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "VEDA",
+      "shortName": "VEDA",
+      "themeColor": "#2B2420",
+      "backgroundColor": "#F5F2EE"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#2B2420",
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#2B2420"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "VEDA listens when you tap Speak or Record.",
+          "speechRecognitionPermission": "VEDA turns speech into text on your phone.",
+          "androidSpeechServicePackages": [
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "VEDA uses the camera only to scan QR codes when you move your data between devices.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "VEDA uses Face ID to keep your assistant locked."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "icon": "./assets/icon.png",
+    "description": "Private, voice-first assistant for busy parents in India: plans your day, writes meeting minutes, keeps groceries and bills on budget.",
+    "extra": {
+      "eas": {}
+    }
+  }
+}

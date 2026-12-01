@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VEDA — AI Personal Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ── Design tokens ───────────────────────────────────────────────── */
+:root {
+  --ink:      #0d0f14;
+  --ink-2:    #1a1d27;
+  --ink-3:    #252840;
+  --rule:     #2a2d42;
+  --muted:    #5c6080;
+  --soft:     #8892b0;
+  --text:     #d8ddf0;
+  --bright:   #f0f2ff;
+
+  --violet:   #8b78f6;
+  --violet-d: #6956d6;
+  --teal:     #4dd9c0;
+  --amber:    #f0b429;
+  --rose:     #f47067;
+  --sage:     #52c98a;
+
+  --r:        10px;
+  --r-sm:     6px;
+  --font:     "DM Sans", system-ui, sans-serif;
+  --mono:     "DM Mono", ui-monospace, monospace;
+  --shadow:   0 8px 32px rgba(0,0,0,.45);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font);
+  background: var(--ink);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── App shell ───────────────────────────────────────────────────── */
+#app { display: flex; height: 100vh; overflow: hidden; width: 100%; }
+
+#sidebar {
+  width: 228px;
+  min-width: 228px;
+  background: var(--ink-2);
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Sidebar ─────────────────────────────────────────────────────── */
+.logo {
+  padding: 22px 20px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.logo-mark {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--violet), var(--teal));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 700; color: #fff; letter-spacing: -.5px;
+  flex-shrink: 0;
+}
+.logo-text { font-size: 1.1rem; font-weight: 600; color: var(--bright); letter-spacing: .5px; }
+.logo-sub  { font-size: .68rem; color: var(--muted); letter-spacing: .08em; margin-top: 1px; }
+
+nav { padding: 10px 0; flex: 1; overflow-y: auto; }
+
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 20px;
+  color: var(--soft);
+  text-decoration: none;
+  font-size: .875rem;
+  font-weight: 400;
+  border-left: 2px solid transparent;
+  transition: color .15s, background .15s, border-color .15s;
+}
+nav a:hover { background: rgba(139,120,246,.07); color: var(--text); }
+nav a.active {
+  background: rgba(139,120,246,.12);
+  color: var(--violet);
+  border-left-color: var(--violet);
+  font-weight: 500;
+}
+.nav-icon { font-size: 1rem; width: 18px; text-align: center; flex-shrink: 0; }
+
+.nav-section-label {
+  font-size: .68rem;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: .1em;
+  padding: 14px 20px 4px;
+  text-transform: uppercase;
+}
+
+.sidebar-footer {
+  padding: 14px 20px;
+  border-top: 1px solid var(--rule);
+  font-size: .75rem;
+  color: var(--muted);
+  display: flex; gap: 6px; align-items: center;
+}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); flex-shrink: 0; }
+
+/* ── Top bar ─────────────────────────────────────────────────────── */
+#topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  height: 56px;
+  min-height: 56px;
+  background: var(--ink-2);
+  border-bottom: 1px solid var(--rule);
+  gap: 12px;
+}
+#topbar h1 { font-size: 1rem; font-weight: 500; color: var(--bright); }
+.topbar-right { display: flex; gap: 8px; align-items: center; }
+.model-pill {
+  font-family: var(--mono);
+  font-size: .72rem;
+  color: var(--violet);
+  background: rgba(139,120,246,.12);
+  border: 1px solid rgba(139,120,246,.25);
+  border-radius: 99px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+/* ── Panels ──────────────────────────────────────────────────────── */
+.panel { flex: 1; overflow-y: auto; padding: 28px; display: none; }
+.panel.active { display: block; }
+
+/* Chat panel special casing */
+#chat {
+  display: none;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+#chat.active { display: flex; }
+
+/* ── Section header ──────────────────────────────────────────────── */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.section-header h2 { font-size: 1rem; font-weight: 500; color: var(--bright); }
+
+/* ── Stat grid ───────────────────────────────────────────────────── */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.stat { background: var(--ink-2); border: 1px solid var(--rule); border-radius: var(--r); padding: 18px 20px; }
+.stat-num { font-size: 2rem; font-weight: 600; color: var(--bright); line-height: 1; }
+.stat-lbl { font-size: .78rem; color: var(--muted); margin-top: 5px; }
+.stat.accent .stat-num { color: var(--violet); }
+.stat.teal   .stat-num { color: var(--teal); }
+.stat.amber  .stat-num { color: var(--amber); }
+.stat.rose   .stat-num { color: var(--rose); }
+
+/* ── Cards ───────────────────────────────────────────────────────── */
+.card { background: var(--ink-2); border: 1px solid var(--rule); border-radius: var(--r); padding: 20px; margin-bottom: 14px; }
+.card-title { font-size: .85rem; font-weight: 500; color: var(--soft); margin-bottom: 14px; display: flex; align-items: center; gap: 7px; }
+
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 700px) { .dash-grid { grid-template-columns: 1fr; } }
+
+/* ── Buttons ─────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 15px;
+  border-radius: var(--r-sm);
+  border: none;
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: .84rem;
+  font-weight: 500;
+  transition: filter .15s, opacity .15s, background .15s;
+  line-height: 1;
+  white-space: nowrap;
+}
+.btn-primary { background: var(--violet); color: #fff; }
+.btn-primary:hover { filter: brightness(1.15); }
+.btn-sm { padding: 5px 11px; font-size: .78rem; }
+.btn-danger { background: rgba(244,112,103,.15); color: var(--rose); border: 1px solid rgba(244,112,103,.3); }
+.btn-danger:hover { background: rgba(244,112,103,.25); }
+.btn-ghost { background: transparent; color: var(--soft); border: 1px solid var(--rule); }
+.btn-ghost:hover { color: var(--text); border-color: var(--violet); }
+.btn-teal { background: rgba(77,217,192,.15); color: var(--teal); border: 1px solid rgba(77,217,192,.3); }
+.btn-teal:hover { background: rgba(77,217,192,.25); }
+.btn:disabled { opacity: .45; cursor: not-allowed; filter: none !important; }
+
+/* ── Forms ───────────────────────────────────────────────────────── */
+input, select, textarea {
+  background: var(--ink-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  padding: 8px 12px;
+  font-size: .875rem;
+  font-family: var(--font);
+  width: 100%;
+  transition: border-color .15s;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--violet);
+  background: rgba(139,120,246,.04);
+}
+input::placeholder, textarea::placeholder { color: var(--muted); }
+textarea { resize: vertical; min-height: 80px; }
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.form-row > * { flex: 1; min-width: 140px; }
+label { font-size: .78rem; color: var(--soft); display: block; margin-bottom: 5px; font-weight: 500; }
+.field { margin-bottom: 13px; }
+
+/* ── List items ──────────────────────────────────────────────────── */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--r-sm);
+  background: var(--ink-3);
+  border: 1px solid var(--rule);
+  margin-bottom: 7px;
+  transition: border-color .15s;
+}
+.item:hover { border-color: rgba(139,120,246,.4); }
+.item .meta { flex: 1; min-width: 0; }
+.item .title { font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--bright); }
+.item .sub { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+.item-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+/* ── Chips ───────────────────────────────────────────────────────── */
+.chip {
+  font-size: .68rem;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-weight: 500;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chip.career   { background: rgba(139,120,246,.2); color: #c4baff; }
+.chip.study    { background: rgba(77,217,192,.15); color: var(--teal); }
+.chip.baby     { background: rgba(240,180,41,.15); color: var(--amber); }
+.chip.business { background: rgba(244,112,103,.15); color: #ffb3ae; }
+.chip.home     { background: rgba(82,201,138,.15); color: var(--sage); }
+.chip.general  { background: var(--ink-3); color: var(--soft); border: 1px solid var(--rule); }
+.chip.high     { background: rgba(244,112,103,.18); color: var(--rose); }
+.chip.medium   { background: rgba(240,180,41,.15); color: var(--amber); }
+.chip.low      { background: rgba(82,201,138,.15); color: var(--sage); }
+.chip.applied  { background: rgba(77,217,192,.12); color: var(--teal); }
+.chip.interview{ background: rgba(139,120,246,.2); color: #c4baff; }
+.chip.offer    { background: rgba(82,201,138,.2); color: var(--sage); }
+.chip.rejected { background: rgba(244,112,103,.15); color: var(--rose); }
+.chip.saved    { background: var(--ink-3); color: var(--soft); border: 1px solid var(--rule); }
+.chip.screening{ background: rgba(240,180,41,.15); color: var(--amber); }
+.chip.withdrawn{ background: var(--ink-3); color: var(--muted); }
+
+/* ── Chat ────────────────────────────────────────────────────────── */
+#chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.chat-row { display: flex; gap: 10px; align-items: flex-end; }
+.chat-row.user { flex-direction: row-reverse; }
+.avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; flex-shrink: 0;
+}
+.avatar.veda { background: linear-gradient(135deg, var(--violet), var(--teal)); color: #fff; font-weight: 600; font-size: 11px; }
+.avatar.user { background: var(--ink-3); border: 1px solid var(--rule); }
+.bubble {
+  max-width: 68%;
+  border-radius: var(--r);
+  padding: 11px 15px;
+  font-size: .88rem;
+  line-height: 1.65;
+}
+.bubble.user {
+  background: var(--violet-d);
+  color: #fff;
+  border-bottom-right-radius: 3px;
+}
+.bubble.assistant {
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+  color: var(--text);
+  border-bottom-left-radius: 3px;
+  white-space: pre-wrap;
+}
+.bubble.assistant code {
+  font-family: var(--mono);
+  background: var(--ink-3);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: .82em;
+}
+.typing-dots { display: flex; gap: 4px; padding: 4px 0; }
+.typing-dots span {
+  width: 7px; height: 7px;
+  background: var(--muted);
+  border-radius: 50%;
+  animation: bounce .9s infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%,60%,100%{ transform:translateY(0) } 30%{ transform:translateY(-5px) } }
+
+#chat-input-bar {
+  padding: 14px 24px;
+  border-top: 1px solid var(--rule);
+  background: var(--ink-2);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#chat-input {
+  flex: 1;
+  padding: 10px 14px;
+  font-size: .9rem;
+  background: var(--ink-3);
+}
+.chat-hint {
+  padding: 10px 24px 0;
+  font-size: .75rem;
+  color: var(--muted);
+  background: var(--ink-2);
+  text-align: center;
+}
+
+/* ── Empty state ─────────────────────────────────────────────────── */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 24px;
+  color: var(--muted);
+  font-size: .875rem;
+  text-align: center;
+}
+.empty-icon { font-size: 2rem; opacity: .4; }
+
+/* ── Chat empty state ────────────────────────────────────────────── */
+.chat-welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 40px;
+}
+.chat-welcome-logo {
+  width: 56px; height: 56px;
+  background: linear-gradient(135deg, var(--violet), var(--teal));
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 700; color: #fff;
+}
+.chat-welcome h2 { font-size: 1.3rem; font-weight: 500; color: var(--bright); }
+.chat-welcome p  { color: var(--muted); font-size: .88rem; max-width: 400px; text-align: center; }
+.suggestion-chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.suggestion {
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  padding: 6px 14px;
+  font-size: .8rem;
+  color: var(--soft);
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.suggestion:hover { border-color: var(--violet); color: var(--text); }
+
+/* ── Workflows ───────────────────────────────────────────────────── */
+.wf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.wf-card {
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 20px;
+  cursor: pointer;
+  transition: border-color .15s, transform .15s;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wf-card:hover { border-color: var(--violet); transform: translateY(-2px); }
+.wf-card:active { transform: translateY(0); }
+.wf-emoji { font-size: 1.6rem; }
+.wf-name { font-size: .95rem; font-weight: 500; color: var(--bright); }
+.wf-desc { font-size: .8rem; color: var(--muted); line-height: 1.5; }
+
+#result-box {
+  background: var(--ink-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  padding: 18px;
+  font-size: .85rem;
+  white-space: pre-wrap;
+  line-height: 1.75;
+  max-height: 460px;
+  overflow-y: auto;
+  margin-top: 16px;
+  display: none;
+  font-family: var(--mono);
+  color: var(--text);
+}
+#result-box.visible { display: block; }
+
+/* ── Meetings ────────────────────────────────────────────────────── */
+.meeting-card {
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 18px;
+  margin-bottom: 10px;
+  transition: border-color .15s;
+}
+.meeting-card:hover { border-color: rgba(139,120,246,.4); }
+.meeting-title { font-size: .95rem; font-weight: 500; color: var(--bright); margin-bottom: 4px; }
+.meeting-meta  { font-size: .78rem; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.meeting-summary { font-size: .84rem; color: var(--text); line-height: 1.6; }
+.meeting-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* ── Settings ────────────────────────────────────────────────────── */
+.settings-block {
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 24px;
+  margin-bottom: 14px;
+}
+.settings-block h3 { font-size: .9rem; font-weight: 500; color: var(--bright); margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+
+/* ── Modal ───────────────────────────────────────────────────────── */
+#overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.7);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(3px);
+}
+#overlay.open { display: flex; }
+#modal {
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 28px;
+  width: min(520px, 95vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+  box-shadow: var(--shadow);
+}
+#modal h2 { font-size: 1.05rem; font-weight: 500; color: var(--bright); margin-bottom: 20px; }
+.modal-close {
+  position: absolute; top: 16px; right: 18px;
+  background: none; border: none; color: var(--muted);
+  cursor: pointer; font-size: 1.3rem; line-height: 1;
+  padding: 2px 6px; border-radius: 4px;
+  transition: color .15s, background .15s;
+}
+.modal-close:hover { color: var(--text); background: var(--ink-3); }
+
+/* ── Toast ───────────────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--ink-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  padding: 10px 16px;
+  font-size: .84rem;
+  box-shadow: var(--shadow);
+  z-index: 300;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .25s, transform .25s;
+  pointer-events: none;
+  max-width: 300px;
+}
+#toast.show { opacity: 1; transform: none; }
+#toast.ok   { border-color: var(--sage); color: var(--sage); }
+#toast.err  { border-color: var(--rose); color: var(--rose); }
+
+/* ── Loading spinner ─────────────────────────────────────────────── */
+.spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--rule);
+  border-top-color: var(--violet);
+  animation: spin .7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Scrollbar ───────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 3px; }
+
+/* ── Reduced motion ──────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, .wf-card, .btn { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="logo">
+    <div class="logo-mark">V</div>
+    <div>
+      <div class="logo-text">VEDA</div>
+      <div class="logo-sub">Personal Assistant</div>
+    </div>
+  </div>
+  <nav id="nav">
+    <div class="nav-section-label">Overview</div>
+    <a href="#" class="active" data-panel="dashboard"><span class="nav-icon">◈</span>Dashboard</a>
+    <a href="#" data-panel="chat"><span class="nav-icon">◇</span>Chat with VEDA</a>
+
+    <div class="nav-section-label">Manage</div>
+    <a href="#" data-panel="tasks">    <span class="nav-icon">○</span>Tasks</a>
+    <a href="#" data-panel="events">   <span class="nav-icon">◻</span>Calendar</a>
+    <a href="#" data-panel="apps">     <span class="nav-icon">◈</span>Applications</a>
+    <a href="#" data-panel="meals">    <span class="nav-icon">◇</span>Baby Meals</a>
+    <a href="#" data-panel="meetings"> <span class="nav-icon">◻</span>Meetings</a>
+
+    <div class="nav-section-label">Intelligence</div>
+    <a href="#" data-panel="workflows"><span class="nav-icon">◈</span>Workflows</a>
+    <a href="#" data-panel="memory">   <span class="nav-icon">◇</span>Memory</a>
+    <a href="#" data-panel="settings"> <span class="nav-icon">○</span>Settings</a>
+  </nav>
+  <div class="sidebar-footer"><div class="status-dot"></div>VEDA v2.0</div>
+</aside>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- Top bar -->
+  <div id="topbar">
+    <h1 id="panel-title">Dashboard</h1>
+    <div class="topbar-right">
+      <span id="model-badge" class="model-pill">–</span>
+      <a href="/calendar.ics" class="btn btn-ghost btn-sm">⬇ Calendar</a>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="panel active" id="dashboard">
+    <div class="stat-row">
+      <div class="stat accent"><div class="stat-num" id="stat-tasks">–</div><div class="stat-lbl">Open tasks</div></div>
+      <div class="stat teal">  <div class="stat-num" id="stat-apps">–</div> <div class="stat-lbl">Active applications</div></div>
+      <div class="stat amber"> <div class="stat-num" id="stat-events">–</div><div class="stat-lbl">Today's events</div></div>
+      <div class="stat rose">  <div class="stat-num" id="stat-followups">–</div><div class="stat-lbl">Follow-ups due</div></div>
+    </div>
+    <div class="dash-grid">
+      <div class="card">
+        <div class="card-title">◻ Today's events</div>
+        <div id="dash-events"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">⚠ Follow-up needed</div>
+        <div id="dash-followups"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">◇ Today's meals</div>
+        <div id="dash-meals"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT -->
+  <div id="chat">
+    <div id="chat-messages">
+      <div class="chat-welcome" id="chat-welcome">
+        <div class="chat-welcome-logo">V</div>
+        <h2>Hi, I'm VEDA</h2>
+        <p>Your AI personal assistant. Ask me to plan your day, track tasks, review applications, or chat through ideas.</p>
+        <div class="suggestion-chips">
+          <div class="suggestion" onclick="suggestMsg(this)">Plan my day</div>
+          <div class="suggestion" onclick="suggestMsg(this)">What's due this week?</div>
+          <div class="suggestion" onclick="suggestMsg(this)">Baby meal ideas for tomorrow</div>
+          <div class="suggestion" onclick="suggestMsg(this)">Review my career goals</div>
+        </div>
+      </div>
+    </div>
+    <div class="chat-hint" id="chat-hint" style="display:none">VEDA has access to your tasks, events, meals, and applications — just ask.</div>
+    <div id="chat-input-bar">
+      <input id="chat-input" type="text" placeholder="Message VEDA…" autocomplete="off">
+      <button class="btn btn-primary" id="send-btn" onclick="sendChat()">Send</button>
+      <button class="btn btn-ghost" onclick="clearChat()" title="Clear conversation">🗑</button>
+    </div>
+  </div>
+
+  <!-- TASKS -->
+  <div class="panel" id="tasks">
+    <div class="section-header">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="task-status-filter" onchange="loadTasks()" style="width:110px">
+          <option value="open">Open</option><option value="done">Done</option><option value="all">All</option>
+        </select>
+        <select id="task-cat-filter" onchange="loadTasks()" style="width:140px">
+          <option value="">All categories</option>
+          <option>career</option><option>study</option><option>baby</option>
+          <option>business</option><option>home</option><option>general</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openModal('add-task')">+ Add task</button>
+    </div>
+    <div id="task-list"></div>
+  </div>
+
+  <!-- EVENTS -->
+  <div class="panel" id="events">
+    <div class="section-header">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="date" id="event-from" onchange="loadEvents()" style="width:155px">
+        <input type="date" id="event-to"   onchange="loadEvents()" style="width:155px">
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-primary btn-sm" onclick="openModal('add-event')">+ Add event</button>
+        <a href="/calendar.ics" class="btn btn-ghost btn-sm">⬇ Export .ics</a>
+      </div>
+    </div>
+    <div id="event-list"></div>
+  </div>
+
+  <!-- APPLICATIONS -->
+  <div class="panel" id="apps">
+    <div class="section-header">
+      <select id="app-status-filter" onchange="loadApps()" style="width:160px">
+        <option value="">All statuses</option>
+        <option>saved</option><option>applied</option><option>screening</option>
+        <option>interview</option><option>offer</option><option>rejected</option><option>withdrawn</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="openModal('add-app')">+ Add application</button>
+    </div>
+    <div id="app-list"></div>
+  </div>
+
+  <!-- MEALS -->
+  <div class="panel" id="meals">
+    <div class="section-header">
+      <input type="date" id="meal-day-filter" onchange="loadMeals()" style="width:170px">
+      <button class="btn btn-primary btn-sm" onclick="openModal('add-meal')">+ Add meal</button>
+    </div>
+    <div id="meal-list"></div>
+  </div>
+
+  <!-- MEETINGS -->
+  <div class="panel" id="meetings">
+    <div class="section-header">
+      <h2 style="font-size:.85rem;color:var(--soft);font-weight:400">Record meetings, then let VEDA write the minutes.</h2>
+      <button class="btn btn-primary btn-sm" onclick="openModal('add-meeting')">+ New meeting</button>
+    </div>
+    <div id="meeting-list"></div>
+  </div>
+
+  <!-- WORKFLOWS -->
+  <div class="panel" id="workflows">
+    <div class="section-header">
+      <h2 style="font-size:.85rem;color:var(--soft);font-weight:400">Multi-step AI workflows that read your data, reason over it, and save results back.</h2>
+    </div>
+    <div class="wf-grid" id="wf-grid"></div>
+    <div id="result-box"></div>
+  </div>
+
+  <!-- MEMORY -->
+  <div class="panel" id="memory">
+    <div class="section-header">
+      <h2>Preferences</h2>
+      <button class="btn btn-primary btn-sm" onclick="savePrefInline()">Save preference</button>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <div class="form-row" style="margin-bottom:0">
+        <div class="field" style="margin-bottom:0"><label>Key</label><input id="pref-key" type="text" placeholder="e.g. wake_time"></div>
+        <div class="field" style="margin-bottom:0"><label>Value</label><input id="pref-value" type="text" placeholder="e.g. 7:00 AM"></div>
+      </div>
+    </div>
+    <div id="pref-list"></div>
+
+    <div class="section-header" style="margin-top:28px">
+      <h2>Notes</h2>
+      <div style="display:flex;gap:8px">
+        <input id="note-search" type="text" placeholder="Search notes…" style="width:220px">
+        <button class="btn btn-ghost btn-sm" onclick="searchNotes()">Search</button>
+      </div>
+    </div>
+    <div id="notes-list"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="panel" id="settings">
+    <div class="settings-block">
+      <h3>🔑 API configuration</h3>
+      <div class="field">
+        <label>Provider</label>
+        <select id="set-provider" onchange="onProviderChange()">
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="openai">OpenAI (GPT)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>API key — stored in memory only, never sent anywhere except the AI provider</label>
+        <input id="set-key" type="password" placeholder="Paste your key here">
+      </div>
+      <div class="field">
+        <label>Model</label>
+        <div style="display:flex;gap:8px">
+          <select id="set-model" style="flex:1"></select>
+          <button class="btn btn-ghost btn-sm" onclick="fetchModels()">Refresh</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()">Save settings</button>
+    </div>
+    <div class="settings-block">
+      <h3>📅 Calendar sync</h3>
+      <p style="font-size:.84rem;color:var(--muted);margin-bottom:12px">Subscribe to the .ics feed from any calendar app to get reminders on your phone.</p>
+      <div style="font-family:var(--mono);font-size:.8rem;color:var(--teal);background:var(--ink-3);padding:10px 14px;border-radius:var(--r-sm);margin-bottom:12px">http://localhost:8000/calendar.ics</div>
+      <ul style="font-size:.82rem;color:var(--muted);padding-left:18px;line-height:2.2">
+        <li><b style="color:var(--soft)">Google Calendar</b> → Other calendars → From URL</li>
+        <li><b style="color:var(--soft)">Apple Calendar</b> → File → New Calendar Subscription</li>
+        <li><b style="color:var(--soft)">Outlook</b> → Add calendar → From Internet</li>
+      </ul>
+    </div>
+  </div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div id="overlay" onclick="if(event.target===this)closeModal()">
+<div id="modal">
+  <button class="modal-close" onclick="closeModal()">×</button>
+  <div id="modal-content"></div>
+</div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ── Utils ─────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function toast(msg, type="ok") {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "show " + type;
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.className = "", 2800);
+}
+
+async function api(path, opts = {}) {
+  try {
+    const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Server error");
+    return j;
+  } catch(e) {
+    toast(e.message, "err");
+    throw e;
+  }
+}
+
+function md(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/\*(.+?)\*/g, "<i>$1</i>")
+    .replace(/`(.+?)`/g, "<code>$1</code>")
+    .replace(/\n/g, "<br>");
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ── Nav ───────────────────────────────────────────────────────────
+const TITLES = {
+  dashboard: "Dashboard", chat: "Chat with VEDA", tasks: "Tasks",
+  events: "Calendar", apps: "Applications", meals: "Baby Meals",
+  meetings: "Meetings", workflows: "AI Workflows", memory: "Memory", settings: "Settings"
+};
+
+document.querySelectorAll("nav a[data-panel]").forEach(a => {
+  a.addEventListener("click", e => {
+    e.preventDefault();
+    const p = a.dataset.panel;
+    document.querySelectorAll("nav a").forEach(x => x.classList.remove("active"));
+    a.classList.add("active");
+    document.querySelectorAll(".panel, #chat").forEach(x => x.classList.remove("active"));
+    $(p).classList.add("active");
+    $("panel-title").textContent = TITLES[p] || p;
+    if (p === "dashboard") loadDashboard();
+    if (p === "tasks")     loadTasks();
+    if (p === "events")    loadEvents();
+    if (p === "apps")      loadApps();
+    if (p === "meals")     loadMeals();
+    if (p === "meetings")  loadMeetings();
+    if (p === "memory")    loadMemory();
+    if (p === "workflows") loadWorkflows();
+    if (p === "chat")      loadChatHistory();
+  });
+});
+
+// ── Dashboard ─────────────────────────────────────────────────────
+async function loadDashboard() {
+  const d = await api("/api/dashboard");
+  $("stat-tasks").textContent     = d.open_tasks;
+  $("stat-apps").textContent      = d.apps_active;
+  $("stat-events").textContent    = d.todays_events.length;
+  $("stat-followups").textContent = d.overdue_followups.length;
+
+  $("dash-events").innerHTML = d.todays_events.length
+    ? d.todays_events.map(e => `
+        <div class="item">
+          <div class="meta">
+            <div class="title">${esc(e.title)}</div>
+            <div class="sub">${esc(e.start)}</div>
+          </div>
+        </div>`).join("")
+    : `<div class="empty" style="padding:20px 0"><div class="empty-icon">◻</div>No events today</div>`;
+
+  $("dash-followups").innerHTML = d.overdue_followups.length
+    ? d.overdue_followups.map(a => `
+        <div class="item">
+          <div class="meta">
+            <div class="title">${esc(a.company)} — ${esc(a.role)}</div>
+            <div class="sub">Follow up by ${esc(a.follow_up)}</div>
+          </div>
+        </div>`).join("")
+    : `<div class="empty" style="padding:20px 0"><div class="empty-icon">✓</div>All clear</div>`;
+
+  $("dash-meals").innerHTML = d.todays_meals.length
+    ? d.todays_meals.map(m => `
+        <div style="margin-bottom:8px;font-size:.85rem">
+          <span style="color:var(--soft);text-transform:capitalize;font-weight:500">${esc(m.meal)}</span>
+          <span style="color:var(--muted)"> — </span>${esc(m.items)}
+        </div>`).join("")
+    : `<div class="empty" style="padding:20px 0"><div class="empty-icon">◇</div>No meals planned</div>`;
+}
+
+// ── Chat ──────────────────────────────────────────────────────────
+let chatHasMessages = false;
+
+async function loadChatHistory() {
+  const msgs = await api("/api/chat/history");
+  if (!msgs.length) return;
+  $("chat-welcome").remove && $("chat-welcome")?.remove();
+  const box = $("chat-messages");
+  box.innerHTML = "";
+  msgs.forEach(m => addBubble(m.role, m.content));
+  box.scrollTop = box.scrollHeight;
+  chatHasMessages = true;
+  $("chat-hint").style.display = "block";
+}
+
+function addBubble(role, text) {
+  if (!chatHasMessages) {
+    const w = $("chat-welcome");
+    if (w) w.remove();
+    chatHasMessages = true;
+    $("chat-hint").style.display = "block";
+  }
+  const box = $("chat-messages");
+  const row = document.createElement("div");
+  row.className = "chat-row " + role;
+  const avatarHtml = role === "assistant"
+    ? `<div class="avatar veda">V</div>`
+    : `<div class="avatar user">👤</div>`;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble " + (role === "assistant" ? "assistant" : "user");
+  bubble.innerHTML = role === "assistant" ? md(text) : esc(text);
+  if (role === "assistant") {
+    row.innerHTML = avatarHtml;
+    row.appendChild(bubble);
+  } else {
+    row.appendChild(bubble);
+    row.innerHTML += avatarHtml;
+  }
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
+  return bubble;
+}
+
+async function sendChat() {
+  const inp = $("chat-input");
+  const msg = inp.value.trim();
+  if (!msg) return;
+  inp.value = "";
+  $("send-btn").disabled = true;
+  addBubble("user", msg);
+
+  // Typing indicator
+  const box = $("chat-messages");
+  const typingRow = document.createElement("div");
+  typingRow.className = "chat-row assistant";
+  typingRow.innerHTML = `<div class="avatar veda">V</div><div class="bubble assistant"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  box.appendChild(typingRow);
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ message: msg }) });
+    typingRow.remove();
+    addBubble("assistant", r.reply);
+  } catch(e) {
+    typingRow.remove();
+    addBubble("assistant", "⚠ " + e.message);
+  } finally {
+    $("send-btn").disabled = false;
+    inp.focus();
+  }
+}
+
+function suggestMsg(el) {
+  $("chat-input").value = el.textContent;
+  $("chat-input").focus();
+}
+
+$("chat-input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+
+async function clearChat() {
+  if (!confirm("Clear conversation history?")) return;
+  await api("/api/chat/clear", { method: "POST" });
+  $("chat-messages").innerHTML = "";
+  chatHasMessages = false;
+  const w = document.createElement("div");
+  w.className = "chat-welcome"; w.id = "chat-welcome";
+  w.innerHTML = `<div class="chat-welcome-logo">V</div><h2>Hi, I'm VEDA</h2><p>How can I help you today?</p><div class="suggestion-chips"><div class="suggestion" onclick="suggestMsg(this)">Plan my day</div><div class="suggestion" onclick="suggestMsg(this)">What's due this week?</div></div>`;
+  $("chat-messages").appendChild(w);
+  $("chat-hint").style.display = "none";
+  toast("Conversation cleared");
+}
+
+// ── Tasks ─────────────────────────────────────────────────────────
+async function loadTasks() {
+  const s = $("task-status-filter").value;
+  const c = $("task-cat-filter").value;
+  const tasks = await api(`/api/tasks?status=${s}${c ? "&category=" + c : ""}`);
+  $("task-list").innerHTML = tasks.length
+    ? tasks.map(t => `
+        <div class="item">
+          <span class="chip ${esc(t.category)}">${esc(t.category)}</span>
+          <span class="chip ${esc(t.priority)}">${esc(t.priority)}</span>
+          <div class="meta">
+            <div class="title">${esc(t.title)}</div>
+            <div class="sub">${t.due ? "Due " + esc(t.due) : "No due date"}${t.notes ? " · " + esc(t.notes.slice(0,60)) : ""}</div>
+          </div>
+          <div class="item-actions">
+            ${t.status === "open" ? `<button class="btn btn-sm btn-teal" onclick="doneTask(${t.id})" title="Mark done">✓ Done</button>` : ""}
+            <button class="btn btn-sm btn-danger" onclick="deleteTask(${t.id})">✕</button>
+          </div>
+        </div>`).join("")
+    : `<div class="empty"><div class="empty-icon">○</div>No tasks found. Add one above.</div>`;
+}
+
+async function doneTask(id) {
+  await api(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status: "done" }) });
+  toast("Task done ✓"); loadTasks();
+}
+async function deleteTask(id) {
+  if (!confirm("Delete this task?")) return;
+  await api(`/api/tasks/${id}`, { method: "DELETE" }); toast("Deleted"); loadTasks();
+}
+
+// ── Events ────────────────────────────────────────────────────────
+async function loadEvents() {
+  const f = $("event-from").value, t = $("event-to").value;
+  const evs = await api("/api/events" + (f || t ? "?from_date=" + f + "&to_date=" + t : ""));
+  $("event-list").innerHTML = evs.length
+    ? evs.map(e => `
+        <div class="item">
+          <span class="chip ${esc(e.category)}">${esc(e.category)}</span>
+          <div class="meta">
+            <div class="title">${esc(e.title)}</div>
+            <div class="sub">${esc(e.start)}${e.end ? " → " + esc(e.end) : ""} · ⏰ ${e.remind_minutes}min · 🔁 ${esc(e.repeat)}</div>
+          </div>
+          <button class="btn btn-sm btn-danger" onclick="deleteEvent(${e.id})">✕</button>
+        </div>`).join("")
+    : `<div class="empty"><div class="empty-icon">◻</div>No events. Add one above.</div>`;
+}
+
+async function deleteEvent(id) {
+  if (!confirm("Delete this event?")) return;
+  await api(`/api/events/${id}`, { method: "DELETE" }); toast("Deleted"); loadEvents();
+}
+
+// ── Applications ──────────────────────────────────────────────────
+async function loadApps() {
+  const s = $("app-status-filter").value;
+  const apps = await api("/api/applications" + (s ? "?status=" + s : ""));
+  $("app-list").innerHTML = apps.length
+    ? apps.map(a => `
+        <div class="item">
+          <div class="meta">
+            <div class="title">${esc(a.company)} — ${esc(a.role)}</div>
+            <div class="sub">${a.link ? "🔗 " + esc(a.link) + " · " : ""}Follow-up: ${esc(a.follow_up || "–")} · Applied: ${esc(a.applied_on || "–")}</div>
+          </div>
+          <span class="chip ${esc(a.status)}">${esc(a.status)}</span>
+          <select style="width:120px;padding:4px 8px;font-size:.78rem" onchange="updateAppStatus(${a.id},this.value)">
+            <option value="">Change…</option>
+            ${["saved","applied","screening","interview","offer","rejected","withdrawn"].map(s => `<option value="${s}">${s}</option>`).join("")}
+          </select>
+          <button class="btn btn-sm btn-danger" onclick="deleteApp(${a.id})">✕</button>
+        </div>`).join("")
+    : `<div class="empty"><div class="empty-icon">◈</div>No applications yet. Add one above.</div>`;
+}
+
+async function updateAppStatus(id, status) {
+  if (!status) return;
+  await api(`/api/applications/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); toast("Updated"); loadApps();
+}
+async function deleteApp(id) {
+  if (!confirm("Delete this application?")) return;
+  await api(`/api/applications/${id}`, { method: "DELETE" }); toast("Deleted"); loadApps();
+}
+
+// ── Meals ─────────────────────────────────────────────────────────
+async function loadMeals() {
+  const d = $("meal-day-filter").value;
+  const meals = await api("/api/meals" + (d ? "?day=" + d : ""));
+  $("meal-list").innerHTML = meals.length
+    ? meals.map(m => `
+        <div class="item">
+          <span class="chip baby">${esc(m.meal)}</span>
+          <div class="meta">
+            <div class="title">${esc(m.items)}</div>
+            <div class="sub">${esc(m.day)}${m.notes ? " · " + esc(m.notes) : ""}</div>
+          </div>
+        </div>`).join("")
+    : `<div class="empty"><div class="empty-icon">◇</div>No meals planned. Add one above.</div>`;
+}
+
+// ── Meetings ──────────────────────────────────────────────────────
+async function loadMeetings() {
+  const meetings = await api("/api/meetings");
+  $("meeting-list").innerHTML = meetings.length
+    ? meetings.map(m => `
+        <div class="meeting-card">
+          <div class="meeting-title">${esc(m.title)}</div>
+          <div class="meeting-meta">
+            <span>📅 ${esc(m.date)}</span>
+            ${m.attendees ? `<span>👥 ${esc(m.attendees)}</span>` : ""}
+            ${m.summary ? `<span style="color:var(--sage)">✓ Processed</span>` : `<span style="color:var(--amber)">◇ Awaiting AI</span>`}
+          </div>
+          ${m.summary ? `<div class="meeting-summary">${md(m.summary)}</div>` : ""}
+          <div class="meeting-actions">
+            <button class="btn btn-sm btn-teal" onclick="viewMeeting(${m.id})">View details</button>
+            ${!m.summary ? `<button class="btn btn-sm btn-primary" onclick="processMeeting(${m.id}, this)">✦ Run AI</button>` : ""}
+            <button class="btn btn-sm btn-danger" onclick="deleteMeeting(${m.id})">Delete</button>
+          </div>
+        </div>`).join("")
+    : `<div class="empty"><div class="empty-icon">◻</div>No meetings recorded yet. Add one above.</div>`;
+}
+
+async function processMeeting(id, btn) {
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner" style="width:14px;height:14px"></div> Processing…`;
+  try {
+    const r = await api(`/api/meetings/${id}/process`, { method: "POST" });
+    toast("Meeting processed ✓");
+    loadMeetings();
+  } catch(e) {
+    btn.disabled = false;
+    btn.innerHTML = "✦ Run AI";
+  }
+}
+
+async function deleteMeeting(id) {
+  if (!confirm("Delete this meeting?")) return;
+  await api(`/api/meetings/${id}`, { method: "DELETE" }); toast("Deleted"); loadMeetings();
+}
+
+async function viewMeeting(id) {
+  const m = await api(`/api/meetings/${id}`);
+  const content = `
+    <h2>${esc(m.title)}</h2>
+    <div style="font-size:.8rem;color:var(--muted);margin-bottom:16px">
+      ${esc(m.date)}${m.attendees ? " · " + esc(m.attendees) : ""}
+    </div>
+    ${m.raw_notes ? `<div class="field"><label>Raw notes</label><div style="font-size:.82rem;color:var(--soft);white-space:pre-wrap;max-height:140px;overflow-y:auto;background:var(--ink-3);padding:10px;border-radius:var(--r-sm)">${esc(m.raw_notes)}</div></div>` : ""}
+    ${m.summary ? `<div class="field"><label>Summary</label><div style="font-size:.85rem;white-space:pre-wrap;line-height:1.65">${md(m.summary)}</div></div>` : ""}
+    ${m.action_items ? `<div class="field"><label>Action items</label><div style="font-size:.85rem;white-space:pre-wrap;line-height:1.75">${md(m.action_items)}</div></div>` : ""}
+    ${m.minutes ? `<div class="field"><label>Full minutes</label><div style="font-size:.82rem;white-space:pre-wrap;line-height:1.75;max-height:260px;overflow-y:auto;background:var(--ink-3);padding:12px;border-radius:var(--r-sm)">${esc(m.minutes)}</div></div>` : ""}
+    ${!m.summary ? `<button class="btn btn-primary" style="margin-top:4px" onclick="processMeetingModal(${m.id})">✦ Generate AI minutes</button>` : ""}
+  `;
+  $("modal-content").innerHTML = content;
+  $("overlay").classList.add("open");
+}
+
+async function processMeetingModal(id) {
+  const btn = document.querySelector("#modal-content .btn-primary");
+  if (btn) { btn.disabled = true; btn.textContent = "Processing…"; }
+  try {
+    await api(`/api/meetings/${id}/process`, { method: "POST" });
+    toast("Done ✓"); closeModal(); loadMeetings();
+  } catch(e) {
+    if (btn) { btn.disabled = false; btn.textContent = "✦ Generate AI minutes"; }
+  }
+}
+
+// ── Memory ────────────────────────────────────────────────────────
+async function loadMemory() {
+  const prefs = await api("/api/prefs");
+  $("pref-list").innerHTML = prefs.length
+    ? prefs.map(p => `
+        <div class="item">
+          <div class="meta">
+            <div class="title"><span style="color:var(--violet)">${esc(p.key)}</span></div>
+            <div class="sub">${esc(p.value)}</div>
+          </div>
+          <button class="btn btn-sm btn-danger" onclick="deletePref('${esc(p.key)}')">Forget</button>
+        </div>`).join("")
+    : `<div class="empty"><div class="empty-icon">◇</div>No preferences saved yet.</div>`;
+  searchNotes();
+}
+
+async function savePrefInline() {
+  const k = $("pref-key").value.trim(), v = $("pref-value").value.trim();
+  if (!k || !v) { toast("Key and value required", "err"); return; }
+  await api("/api/prefs", { method: "POST", body: JSON.stringify({ key: k, value: v }) });
+  toast("Saved ✓"); $("pref-key").value = ""; $("pref-value").value = ""; loadMemory();
+}
+
+async function deletePref(key) {
+  await api(`/api/prefs/${key}`, { method: "DELETE" }); toast("Forgotten"); loadMemory();
+}
+
+async function searchNotes() {
+  const q = $("note-search")?.value || "";
+  const notes = await api("/api/notes?q=" + encodeURIComponent(q));
+  $("notes-list").innerHTML = notes.length
+    ? notes.map(n => `
+        <div class="card" style="margin-bottom:10px">
+          <div style="font-size:.75rem;color:var(--violet);margin-bottom:6px;font-family:var(--mono)">${esc(n.topic)} · ${esc(n.created)}</div>
+          <div style="font-size:.85rem;white-space:pre-wrap;line-height:1.65">${esc(n.content.slice(0, 400))}${n.content.length > 400 ? "…" : ""}</div>
+        </div>`).join("")
+    : `<div class="empty"><div class="empty-icon">◇</div>No notes found.</div>`;
+}
+
+// ── Workflows ─────────────────────────────────────────────────────
+async function loadWorkflows() {
+  const wfs = await api("/api/workflows");
+  $("wf-grid").innerHTML = wfs
+    .filter(w => w.id !== "meeting_notes")  // meeting_notes triggered from Meetings panel
+    .map(w => `
+      <div class="wf-card" onclick="runWorkflow('${esc(w.id)}', '${esc(w.name)}')">
+        <div class="wf-emoji">${w.name.split(" ")[0]}</div>
+        <div class="wf-name">${esc(w.name.split(" ").slice(1).join(" "))}</div>
+        <div class="wf-desc">${esc(w.description)}</div>
+      </div>`).join("");
+}
+
+async function runWorkflow(id, name) {
+  let body = {};
+  if (id === "business_notes") {
+    const disc = prompt("Paste the discussion notes from your call:");
+    if (!disc) return;
+    body = { discussion: disc };
+  }
+  const rb = $("result-box");
+  rb.textContent = "⏳ Running workflow…";
+  rb.classList.add("visible");
+  try {
+    const r = await api(`/api/workflows/${id}`, { method: "POST", body: JSON.stringify(body) });
+    rb.innerHTML = md(r.result);
+    toast("Workflow complete ✓");
+  } catch(e) {
+    rb.textContent = "Error: " + e.message;
+  }
+}
+
+// ── Settings ──────────────────────────────────────────────────────
+async function loadSettings() {
+  const s = await api("/api/settings");
+  $("set-provider").value = s.provider || "anthropic";
+  $("set-model").innerHTML = `<option>${s.model || "–"}</option>`;
+  $("model-badge").textContent = (s.model || "–").split("-").slice(0, 3).join("-");
+}
+
+async function fetchModels() {
+  const prov = $("set-provider").value;
+  const key  = $("set-key").value.trim() || "_current_";
+  const models = await api(`/api/models?provider=${prov}&api_key=${encodeURIComponent(key)}`);
+  $("set-model").innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join("");
+}
+
+function onProviderChange() { $("set-model").innerHTML = "<option>– click Refresh –</option>"; }
+
+async function saveSettings() {
+  const key = $("set-key").value.trim(), model = $("set-model").value, prov = $("set-provider").value;
+  if (!key) { toast("Please enter an API key", "err"); return; }
+  await api("/api/settings", { method: "POST", body: JSON.stringify({ provider: prov, api_key: key, model }) });
+  toast("Settings saved ✓"); loadSettings();
+}
+
+// ── Modal ─────────────────────────────────────────────────────────
+const MODAL_FORMS = {
+  "add-task": `
+    <h2>Add task</h2>
+    <div class="field"><label>Title *</label><input id="m-title" type="text" placeholder="What needs doing?"></div>
+    <div class="form-row">
+      <div class="field"><label>Due date</label><input id="m-due" type="datetime-local"></div>
+      <div class="field"><label>Priority</label><select id="m-prio"><option>medium</option><option>high</option><option>low</option></select></div>
+    </div>
+    <div class="field"><label>Category</label><select id="m-cat">
+      <option>general</option><option>career</option><option>study</option>
+      <option>baby</option><option>business</option><option>home</option></select></div>
+    <div class="field"><label>Notes</label><textarea id="m-notes" placeholder="Optional context…"></textarea></div>
+    <button class="btn btn-primary" onclick="submitTask()">Add task</button>`,
+  "add-event": `
+    <h2>Add event</h2>
+    <div class="field"><label>Title *</label><input id="m-ev-title" type="text" placeholder="What's the event?"></div>
+    <div class="form-row">
+      <div class="field"><label>Start *</label><input id="m-ev-start" type="datetime-local"></div>
+      <div class="field"><label>End</label><input id="m-ev-end" type="datetime-local"></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Remind (minutes before)</label><input id="m-ev-remind" type="number" value="15" min="0"></div>
+      <div class="field"><label>Repeat</label><select id="m-ev-repeat">
+        <option>none</option><option>daily</option><option>weekly</option><option>monthly</option></select></div>
+    </div>
+    <div class="field"><label>Description</label><textarea id="m-ev-desc" placeholder="Optional description…"></textarea></div>
+    <button class="btn btn-primary" onclick="submitEvent()">Add event</button>`,
+  "add-app": `
+    <h2>Add application</h2>
+    <div class="form-row">
+      <div class="field"><label>Company *</label><input id="m-app-co" type="text" placeholder="Company name"></div>
+      <div class="field"><label>Role *</label><input id="m-app-role" type="text" placeholder="Job title"></div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Status</label><select id="m-app-status">
+        <option>saved</option><option>applied</option><option>screening</option>
+        <option>interview</option><option>offer</option></select></div>
+      <div class="field"><label>Follow-up date</label><input id="m-app-fu" type="date"></div>
+    </div>
+    <div class="field"><label>Link</label><input id="m-app-link" type="url" placeholder="https://…"></div>
+    <div class="field"><label>Notes</label><textarea id="m-app-notes" placeholder="Any notes…"></textarea></div>
+    <button class="btn btn-primary" onclick="submitApp()">Add application</button>`,
+  "add-meal": `
+    <h2>Add meal</h2>
+    <div class="form-row">
+      <div class="field"><label>Day *</label><input id="m-meal-day" type="date"></div>
+      <div class="field"><label>Meal *</label><select id="m-meal-slot">
+        <option>breakfast</option><option>morning_snack</option><option>lunch</option>
+        <option>afternoon_snack</option><option>dinner</option></select></div>
+    </div>
+    <div class="field"><label>Items *</label><input id="m-meal-items" type="text" placeholder="e.g. Rice porridge, mashed banana"></div>
+    <div class="field"><label>Notes</label><input id="m-meal-notes" type="text" placeholder="Optional notes…"></div>
+    <button class="btn btn-primary" onclick="submitMeal()">Save meal</button>`,
+  "add-meeting": `
+    <h2>New meeting</h2>
+    <div class="field"><label>Title *</label><input id="m-mtg-title" type="text" placeholder="Meeting title"></div>
+    <div class="form-row">
+      <div class="field"><label>Date *</label><input id="m-mtg-date" type="date"></div>
+      <div class="field"><label>Attendees</label><input id="m-mtg-attendees" type="text" placeholder="Names or emails, comma-separated"></div>
+    </div>
+    <div class="field">
+      <label>Notes / transcript</label>
+      <textarea id="m-mtg-notes" style="min-height:160px" placeholder="Paste your raw meeting notes or transcript here. VEDA will generate a summary, action items, and formal minutes."></textarea>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="submitMeeting(true)">Save &amp; run AI</button>
+      <button class="btn btn-ghost" onclick="submitMeeting(false)">Save only</button>
+    </div>`,
+};
+
+function openModal(form) {
+  $("modal-content").innerHTML = MODAL_FORMS[form] || "";
+  $("overlay").classList.add("open");
+  const first = $("modal").querySelector("input, textarea");
+  if (first) setTimeout(() => first.focus(), 50);
+}
+function closeModal() { $("overlay").classList.remove("open"); }
+
+async function submitTask() {
+  const t = $("m-title").value.trim();
+  if (!t) { toast("Title required", "err"); return; }
+  await api("/api/tasks", { method: "POST", body: JSON.stringify({
+    title: t, due: $("m-due").value || null, priority: $("m-prio").value,
+    category: $("m-cat").value, notes: $("m-notes").value }) });
+  closeModal(); toast("Task added ✓"); loadTasks();
+}
+
+async function submitEvent() {
+  const t = $("m-ev-title").value.trim(), s = $("m-ev-start").value;
+  if (!t || !s) { toast("Title and start required", "err"); return; }
+  await api("/api/events", { method: "POST", body: JSON.stringify({
+    title: t, start: s, end: $("m-ev-end").value || null,
+    remind_minutes: parseInt($("m-ev-remind").value) || 15,
+    repeat: $("m-ev-repeat").value, description: $("m-ev-desc").value }) });
+  closeModal(); toast("Event added ✓"); loadEvents();
+}
+
+async function submitApp() {
+  const co = $("m-app-co").value.trim(), role = $("m-app-role").value.trim();
+  if (!co || !role) { toast("Company and role required", "err"); return; }
+  await api("/api/applications", { method: "POST", body: JSON.stringify({
+    company: co, role, status: $("m-app-status").value,
+    follow_up: $("m-app-fu").value || null, link: $("m-app-link").value,
+    notes: $("m-app-notes").value }) });
+  closeModal(); toast("Application added ✓"); loadApps();
+}
+
+async function submitMeal() {
+  const day = $("m-meal-day").value, items = $("m-meal-items").value.trim();
+  if (!day || !items) { toast("Day and items required", "err"); return; }
+  await api("/api/meals", { method: "POST", body: JSON.stringify({
+    day, meal: $("m-meal-slot").value, items, notes: $("m-meal-notes").value }) });
+  closeModal(); toast("Meal saved ✓"); loadMeals();
+}
+
+async function submitMeeting(runAI) {
+  const title = $("m-mtg-title").value.trim(), date = $("m-mtg-date").value;
+  if (!title || !date) { toast("Title and date required", "err"); return; }
+  const m = await api("/api/meetings", { method: "POST", body: JSON.stringify({
+    title, date, attendees: $("m-mtg-attendees").value,
+    raw_notes: $("m-mtg-notes").value }) });
+  closeModal();
+  if (runAI && m.id) {
+    toast("Saved — running AI…");
+    // kick off AI processing in background
+    api(`/api/meetings/${m.id}/process`, { method: "POST" })
+      .then(() => { toast("Meeting minutes ready ✓"); loadMeetings(); })
+      .catch(() => {});
+  } else {
+    toast("Meeting saved ✓");
+  }
+  loadMeetings();
+}
+
+// ── Boot ──────────────────────────────────────────────────────────
+loadDashboard();
+loadSettings();
+</script>
+</body>
+</html>

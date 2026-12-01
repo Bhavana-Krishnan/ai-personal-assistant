@@ -1,0 +1,60 @@
+# Tests the engine on every push and publishes the website to GitHub Pages from main.
+name: Test and publish website
+
+on:
+  push:
+    branches: [main, v3-expo-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Engine tests
+        working-directory: packages/core
+        run: node --experimental-strip-types --no-warnings --test test/*.test.ts
+
+  build-web:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install
+        run: npm install
+      - name: Align Expo package versions
+        working-directory: apps/veda
+        run: npx expo install --fix
+      - name: Export the website
+        working-directory: apps/veda
+        env:
+          EXPO_BASE_URL: /${{ github.event.repository.name }}
+        run: |
+          npx expo export --platform web
+          cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: apps/veda/dist }
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

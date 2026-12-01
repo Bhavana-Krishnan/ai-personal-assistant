@@ -1,0 +1,11 @@
+{
+  "name": "veda-monorepo",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "app": "npm --workspace apps/veda run start",
+    "web": "npm --workspace apps/veda run web",
+    "test": "npm --workspace packages/core run test",
+    "typecheck": "npm --workspace packages/core run typecheck && npm --workspace apps/veda run typecheck"
+  }
+}
