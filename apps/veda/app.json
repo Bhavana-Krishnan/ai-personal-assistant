@@ -95,7 +95,15 @@
     "icon": "./assets/icon.png",
     "description": "Private, voice-first assistant for busy parents in India: plans your day, writes meeting minutes, keeps groceries and bills on budget.",
     "extra": {
-      "eas": {}
-    }
+      "eas": {
+        "projectId": "e935f356-8bb6-4d30-b01a-526452b76bba"
+      },
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      }
+    },
+    "owner": "bhavana_krishnan"
   }
 }
