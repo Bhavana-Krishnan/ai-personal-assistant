@@ -1,11 +1,36 @@
-# VEDA — a private, voice-first assistant for busy parents
+# VEDA — a private, voice-first AI assistant
 
-VEDA plans your day around work, baby and home. Speak what's on your mind and it becomes tasks, reminders and shopping items. Record a meeting and get minutes to share on WhatsApp or email. It keeps the monthly groceries and the Friday vegetable run inside a budget you set in rupees.
+Speak what's on your mind and VEDA turns it into tasks, reminders and shopping items. Record a meeting and get minutes with decisions and owners, ready for WhatsApp or email. It keeps the monthly groceries and the Friday vegetable list inside a budget you set in rupees, and plans your day around work, family and home.
 
-- **Android app, desktop app and website from one codebase** (Expo + installable web app). See [docs/RELEASE.md](docs/RELEASE.md)
-- **Private by default:** all data on the device, keys in the phone's keychain, no VEDA server, no account or login. Move data between devices by QR, or with an encrypted backup file
+**Try it:** [Website](https://bhavana-krishnan.github.io/ai-personal-assistant/) · [Android APK](https://github.com/Bhavana-Krishnan/ai-personal-assistant/releases/tag/v3.0.0-beta) · Free beta
+
+- **Android app, desktop app and website from one codebase** (Expo + installable web app). Build steps: [docs/RELEASE.md](docs/RELEASE.md)
+- **Private by default:** all data on your device, keys in the phone's keychain, no VEDA server, no account or login. Move data between devices with an encrypted file or QR codes
 - **Bring your own key:** Claude (Anthropic), OpenAI or Google Gemini
 - **India first:** ₹ budgets, IST, Indian staples and seasonal vegetables, festivals, household help, English, Hindi, Kannada, Tamil and Telugu
+
+## Install VEDA
+
+### Android phone
+1. On your phone, open the [latest release](https://github.com/Bhavana-Krishnan/ai-personal-assistant/releases/tag/v3.0.0-beta) and tap **VEDA-3.0-beta.apk** to download it (about 130 MB).
+2. Open the downloaded file. If Android asks, allow **Install unknown apps** for your browser or Files app, then tap **Install**.
+3. Open VEDA and follow the setup. For voice, allow the microphone. If VEDA says the offline speech pack is missing, tap **Download** (it's free and stays on the phone).
+
+Updating: install the newer APK over the old one; your data stays. Make a backup first from **More → Move and backup** to be safe.
+
+### Laptop or desktop (Windows, Mac, Linux)
+1. Open the [website](https://bhavana-krishnan.github.io/ai-personal-assistant/) in **Chrome** or **Edge**.
+2. To install it as a desktop app, click the install icon at the right end of the address bar (or **⋮ → Cast, save and share → Install page as app**). It opens in its own window and works offline.
+
+You can also just use it in the browser without installing.
+
+### First launch
+1. **Get an AI key** from one of: [Anthropic (Claude)](https://console.anthropic.com/), [OpenAI](https://platform.openai.com/api-keys) or [Google AI Studio (Gemini)](https://aistudio.google.com/apikey). Gemini has a free tier.
+2. Paste it into VEDA. It checks the key live and saves it on your device only.
+3. Pick the parts of VEDA you want (meetings, groceries, home, family and so on) and set your budgets.
+
+### Move your data between phone and laptop
+**More → Move and backup → Send** shows a code and saves a `.veda` file. On the other device, choose **Receive → Open a VEDA file** and enter the code. You can also send by QR codes. A `.veda` file only opens inside VEDA, not in a text editor.
 
 Full product and technical spec: [docs/SPEC.md](docs/SPEC.md).
 
@@ -18,7 +43,7 @@ legacy/v2/        Previous Python/FastAPI version, kept for reference
 docs/SPEC.md      Product and technical spec
 ```
 
-## Run it
+## Run it from source (developers)
 
 Requires Node 20+ and, for phones, a development build (voice uses a native module, so Expo Go is not enough).
 
@@ -37,7 +62,7 @@ On first launch VEDA asks for your AI key, tests it live, and walks you through 
 
 ```bash
 cd packages/core
-npm test          # 39 tests, no API key needed (uses Node's built-in TypeScript support)
+npm test          # 43 tests, no API key needed (uses Node's built-in TypeScript support)
 npx tsc --noEmit -p .
 ```
 
