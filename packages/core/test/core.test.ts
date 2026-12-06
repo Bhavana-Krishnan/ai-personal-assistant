@@ -93,6 +93,26 @@ test("daily plan replaces instead of duplicating", async () => {
   assert.equal(ev.find((e) => e.title === "Deep work")!.end, "2026-11-23T12:30");
 });
 
+test("you can edit, add and reorder the plan, and re-planning keeps your changes", async () => {
+  const v = mk(); const day = "2026-11-23";
+  await v.addEvent({ title: "Standup", start: `${day}T17:00`, end: `${day}T17:30` });
+  const [a, b, c] = await v.applyPlan(day, [
+    { time: "16:00", title: "Emails", durationMin: 30, category: "work" },
+    { time: "16:30", title: "Gym", durationMin: 45, category: "health" },
+    { time: "17:30", title: "Cook", durationMin: 30, category: "home" },
+  ]);
+  // Gym first, then Cook, then Emails; Cook would hit the 17:00 standup, so it moves after it.
+  await v.reorderPlan(day, [b!.id, c!.id, a!.id]);
+  const s = await v.planSlots(day);
+  assert.deepEqual(s.map((e) => `${e.start.slice(11)} ${e.title}`), ["16:00 Gym", "17:30 Cook", "18:00 Emails"]);
+  await v.editPlanSlot(a!.id, { title: "Reply to emails", time: "19:00", durationMin: 20 });
+  await v.addPlanSlot(day, { title: "Call Amma", time: "20:00", durationMin: 15 });
+  // Re-planning replaces only untouched slots.
+  await v.applyPlan(day, [{ time: "21:00", title: "Read", durationMin: 30, category: "me" }]);
+  const after = (await v.planSlots(day)).map((e) => `${e.start.slice(11)}-${e.end!.slice(11)} ${e.title}`);
+  assert.deepEqual(after, ["16:00-16:45 Gym", "17:30-18:00 Cook", "19:00-19:20 Reply to emails", "20:00-20:15 Call Amma", "21:00-21:30 Read"]);
+});
+
 test("repeating events and tasks", async () => {
   const v = mk();
   assert.ok(occursBetween({ id: "e", title: "Gym", start: "2026-11-02T07:00", category: "", remindMin: 0, repeat: "weekly", created: "" }, "2026-11-23", "2026-11-23"));
