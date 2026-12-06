@@ -84,6 +84,7 @@ export interface CalEvent {
   remindMin: number; repeat: "none" | "daily" | "weekly" | "monthly";
   note?: string | null; // why the planner put it there
   planDate?: string | null; // set when created by the daily planner, so re-planning replaces instead of duplicating
+  locked?: boolean; // the user added, edited or reordered this slot: re-planning keeps it and plans around it
   created: string;
 }
 

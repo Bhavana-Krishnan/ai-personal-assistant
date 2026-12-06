@@ -111,7 +111,7 @@ export class Veda {
   async deleteEvent(id: string) { await this.store.remove("events", id); }
   /** Replace the planner's slots for a day (fixes v2's duplicate-events bug). */
   async applyPlan(day: string, slots: PlanSlot[]) {
-    for (const e of await this.store.list<CalEvent>("events")) if (e.planDate === day) await this.store.remove("events", e.id);
+    for (const e of await this.store.list<CalEvent>("events")) if (e.planDate === day && !e.locked) await this.store.remove("events", e.id);
     const out: CalEvent[] = [];
     for (const s of slots) {
       const [h, m] = s.time.split(":").map(Number) as [number, number];
@@ -120,6 +120,51 @@ export class Veda {
       const ev = await this.addEvent({ title: s.title, start: `${day}T${s.time}`, end, category: s.category, remindMin: 5, planDate: day });
       if (s.why) { ev.note = s.why; await this.store.put("events", ev); }
       out.push(ev);
+    }
+    return out;
+  }
+
+  /** Slots in today's plan (from the planner or added by the user), in time order. */
+  async planSlots(day: string) {
+    return (await this.store.list<CalEvent>("events")).filter((e) => e.planDate === day).sort((a, b) => a.start.localeCompare(b.start));
+  }
+  /** Add your own slot to a day's plan. Re-planning keeps it. */
+  async addPlanSlot(day: string, i: { title: string; time: string; durationMin: number }) {
+    const ev = await this.addEvent({ title: i.title, start: `${day}T${i.time}`, end: `${day}T${minToHm(hmToMin(i.time) + i.durationMin)}`, remindMin: 5, planDate: day });
+    ev.locked = true; return this.store.put("events", ev);
+  }
+  /** Change a planned slot's title, start time or length. Re-planning keeps it. */
+  async editPlanSlot(id: string, patch: { title?: string; time?: string; durationMin?: number }) {
+    const e = await this.store.get<CalEvent>("events", id);
+    if (!e) throw new Error(`No event with id ${id}`);
+    const day = e.start.slice(0, 10);
+    const dur = patch.durationMin ?? slotMinutes(e);
+    const time = patch.time ?? e.start.slice(11, 16);
+    const next: CalEvent = { ...e, title: patch.title?.trim() || e.title, start: `${day}T${time}`, end: `${day}T${minToHm(hmToMin(time) + dur)}`, locked: true };
+    return this.store.put("events", next);
+  }
+  /**
+   * Put a day's planned slots in the order given, one after another from `from`
+   * (or the earliest of them). Each keeps its length; fixed events (meetings and
+   * anything not from the plan) stay where they are, and slots move past them.
+   */
+  async reorderPlan(day: string, orderedIds: string[], from?: string) {
+    const all = await this.store.list<CalEvent>("events");
+    const slots = orderedIds.map((id) => all.find((e) => e.id === id)).filter((e): e is CalEvent => !!e);
+    if (!slots.length) return [];
+    const fixed = all.filter((e) => !orderedIds.includes(e.id) && !e.planDate && e.start.slice(0, 10) === day)
+      .map((e) => ({ s: hmToMin(e.start.slice(11, 16)), e: hmToMin((e.end ?? e.start).slice(11, 16)) || hmToMin(e.start.slice(11, 16)) + 30 }))
+      .sort((a, b) => a.s - b.s);
+    let cur = hmToMin(from ?? slots.map((e) => e.start.slice(11, 16)).sort()[0]!);
+    const out: CalEvent[] = [];
+    for (const e of slots) {
+      const dur = slotMinutes(e);
+      for (let moved = true; moved;) {
+        moved = false;
+        for (const f of fixed) if (cur < f.e && cur + dur > f.s) { cur = f.e; moved = true; }
+      }
+      out.push(await this.store.put("events", { ...e, start: `${day}T${minToHm(cur)}`, end: `${day}T${minToHm(cur + dur)}`, locked: true }));
+      cur += dur;
     }
     return out;
   }
@@ -301,3 +346,7 @@ export function occursBetween(e: CalEvent, from?: string, to?: string): boolean 
 function daysBetween(a: string, b: string) {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 }
+
+const hmToMin = (hm: string) => { const [h, m] = hm.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+const minToHm = (min: number) => { const m = Math.min(Math.max(0, Math.round(min)), 24 * 60 - 1); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const slotMinutes = (e: CalEvent) => { const d = e.end ? hmToMin(e.end.slice(11, 16)) - hmToMin(e.start.slice(11, 16)) : 30; return d > 0 ? d : 30; };
